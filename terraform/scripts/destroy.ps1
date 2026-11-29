@@ -6,50 +6,36 @@ param(
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TfDir = Resolve-Path (Join-Path $ScriptDir "..")
-$InfraRoot = Resolve-Path (Join-Path $TfDir "..")
-$BackendFile = Join-Path $TfDir "backend.hcl"
-$SealScript = Join-Path $InfraRoot "k8s\scripts\seal-secrets.ps1"
-$KeyBackup = Join-Path $HOME ".sealed-secrets-backup\master-key.yaml"
+. (Join-Path $ScriptDir "_common.ps1")
 
-function Invoke-Step {
-    param([string]$CommandDisplay, [scriptblock]$Action)
-    if ($DryRun) {
-        Write-Host "[DRY-RUN] $CommandDisplay"
-    } else {
-        & $Action
-        if ($LASTEXITCODE -ne 0) { throw "Command failed: $CommandDisplay" }
-    }
-}
+$paths = Get-Part2Paths -ScriptDir $ScriptDir
 
-if (-not (Test-Path $KeyBackup) -and -not $DryRun) {
+if (-not (Test-Path $paths.KeyBackup) -and -not $DryRun) {
     kubectl get secret -n sealed-secrets -l sealedsecrets.bitnami.com/sealed-secrets-key *> $null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "[+] Backing up Sealed Secrets master key before destroying AKS..."
-        & $SealScript backup-key
+        & $paths.SealScript backup-key
     } else {
-        Write-Warning "No Sealed Secrets backup found at $KeyBackup and cluster is unreachable."
+        Write-Warning "No Sealed Secrets backup found at $($paths.KeyBackup) and cluster is unreachable."
     }
 }
 
-if (-not (Test-Path $BackendFile) -and -not $DryRun) {
-    throw "Missing $BackendFile. Cannot initialize remote backend for destroy."
-}
+Assert-BackendConfig -BackendFile $paths.BackendFile -IsDryRun $DryRun.IsPresent
 
 Write-Host "[1/2] Initializing Terraform backend..."
-Invoke-Step "terraform -chdir=$TfDir init -reconfigure -backend-config=backend.hcl" {
-    terraform -chdir="$TfDir" init -reconfigure -backend-config=backend.hcl
-}
+Invoke-Step "terraform -chdir=$($paths.TfDir) init -reconfigure -backend-config=backend.hcl" {
+    terraform -chdir="$($paths.TfDir)" init -reconfigure -backend-config=backend.hcl
+} -IsDryRun $DryRun.IsPresent
 
 Write-Host "[2/2] Destroying ephemeral AKS & network resources (state backend remains intact)..."
 if ($AutoApprove) {
-    Invoke-Step "terraform -chdir=$TfDir destroy -auto-approve" {
-        terraform -chdir="$TfDir" destroy -auto-approve
-    }
+    Invoke-Step "terraform -chdir=$($paths.TfDir) destroy -auto-approve" {
+        terraform -chdir="$($paths.TfDir)" destroy -auto-approve
+    } -IsDryRun $DryRun.IsPresent
 } else {
-    Invoke-Step "terraform -chdir=$TfDir destroy" {
-        terraform -chdir="$TfDir" destroy
-    }
+    Invoke-Step "terraform -chdir=$($paths.TfDir) destroy" {
+        terraform -chdir="$($paths.TfDir)" destroy
+    } -IsDryRun $DryRun.IsPresent
 }
 
 Write-Host "[OK] Ephemeral AKS resources destroyed. Remote state backend is preserved (ADR 0002)."

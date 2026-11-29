@@ -6,72 +6,57 @@ param(
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TfDir = Resolve-Path (Join-Path $ScriptDir "..")
-$InfraRoot = Resolve-Path (Join-Path $TfDir "..")
-$BackendFile = Join-Path $TfDir "backend.hcl"
-$SealScript = Join-Path $InfraRoot "k8s\scripts\seal-secrets.ps1"
-$KeyBackup = Join-Path $HOME ".sealed-secrets-backup\master-key.yaml"
+. (Join-Path $ScriptDir "_common.ps1")
 
-function Invoke-Step {
-    param([string]$CommandDisplay, [scriptblock]$Action)
-    if ($DryRun) {
-        Write-Host "[DRY-RUN] $CommandDisplay"
-    } else {
-        & $Action
-        if ($LASTEXITCODE -ne 0) { throw "Command failed: $CommandDisplay" }
-    }
-}
-
-if (-not (Test-Path $BackendFile) -and -not $DryRun) {
-    throw "Missing $BackendFile. Run $(Join-Path $ScriptDir 'backend-bootstrap.ps1') first."
-}
+$paths = Get-Part2Paths -ScriptDir $ScriptDir
+Assert-BackendConfig -BackendFile $paths.BackendFile -IsDryRun $DryRun.IsPresent
 
 Write-Host "[1/5] Initializing Terraform with remote Azure Blob backend..."
-Invoke-Step "terraform -chdir=$TfDir init -reconfigure -backend-config=backend.hcl" {
-    terraform -chdir="$TfDir" init -reconfigure -backend-config=backend.hcl
-}
+Invoke-Step "terraform -chdir=$($paths.TfDir) init -reconfigure -backend-config=backend.hcl" {
+    terraform -chdir="$($paths.TfDir)" init -reconfigure -backend-config=backend.hcl
+} -IsDryRun $DryRun.IsPresent
 
 Write-Host "[2/5] Provisioning Azure network, AKS cluster, and ArgoCD via Terraform..."
 if ($AutoApprove) {
-    Invoke-Step "terraform -chdir=$TfDir apply -auto-approve" {
-        terraform -chdir="$TfDir" apply -auto-approve
-    }
+    Invoke-Step "terraform -chdir=$($paths.TfDir) apply -auto-approve" {
+        terraform -chdir="$($paths.TfDir)" apply -auto-approve
+    } -IsDryRun $DryRun.IsPresent
 } else {
-    Invoke-Step "terraform -chdir=$TfDir apply" {
-        terraform -chdir="$TfDir" apply
-    }
+    Invoke-Step "terraform -chdir=$($paths.TfDir) apply" {
+        terraform -chdir="$($paths.TfDir)" apply
+    } -IsDryRun $DryRun.IsPresent
 }
 
 if ($DryRun) {
     $RgName = "rg-devsecops-aks"
     $AksName = "aks-devsecops"
 } else {
-    $RgName = (terraform -chdir="$TfDir" output -raw resource_group_name).Trim()
-    $AksName = (terraform -chdir="$TfDir" output -raw aks_cluster_name).Trim()
+    $RgName = (terraform -chdir="$($paths.TfDir)" output -raw resource_group_name).Trim()
+    $AksName = (terraform -chdir="$($paths.TfDir)" output -raw aks_cluster_name).Trim()
 }
 
 Write-Host "[3/5] Fetching AKS kubeconfig ($RgName/$AksName)..."
 Invoke-Step "az aks get-credentials --resource-group $RgName --name $AksName --overwrite-existing" {
     az aks get-credentials --resource-group $RgName --name $AksName --overwrite-existing
-}
+} -IsDryRun $DryRun.IsPresent
 
 Write-Host "[4/5] Restoring Sealed Secrets master key BEFORE applying root-app (ADR 0003)..."
-if (Test-Path $KeyBackup) {
-    Invoke-Step "$SealScript restore-key" {
-        & $SealScript restore-key
-    }
+if (Test-Path $paths.KeyBackup) {
+    Invoke-Step "$($paths.SealScript) restore-key" {
+        & $paths.SealScript restore-key
+    } -IsDryRun $DryRun.IsPresent
 } else {
-    Write-Warning "No backup key at $KeyBackup. Skipping restore (expected on first-ever cluster)."
+    Write-Warning "No backup key at $($paths.KeyBackup). Skipping restore (expected on first-ever cluster)."
     Write-Host "         After ArgoCD deploys sealed-secrets, run:"
-    Write-Host "         $SealScript seal"
-    Write-Host "         $SealScript backup-key"
+    Write-Host "         $($paths.SealScript) seal"
+    Write-Host "         $($paths.SealScript) backup-key"
 }
 
 Write-Host "[5/5] Applying ArgoCD App-of-Apps root Application..."
-$RootApp = Join-Path $InfraRoot "argocd\root-app.yaml"
+$RootApp = Join-Path $paths.InfraRoot "argocd\root-app.yaml"
 Invoke-Step "kubectl apply -f $RootApp" {
     kubectl apply -f $RootApp
-}
+} -IsDryRun $DryRun.IsPresent
 
 Write-Host ""
 Write-Host "[OK] Bootstrap completed!"

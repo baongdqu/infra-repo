@@ -116,12 +116,6 @@ variable "argocd_chart_version" {
   default     = "7.7.10"
 }
 
-variable "apply_root_app" {
-  description = "Keep false so Bootstrap restores Sealed Secrets key BEFORE applying argocd/root-app.yaml (ADR 0003)."
-  type        = bool
-  default     = false
-}
-
 variable "tags" {
   description = "Common tags applied to Azure resources."
   type        = map(string)

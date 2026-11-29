@@ -54,10 +54,13 @@ az storage account blob-service-properties update `
 if ($LASTEXITCODE -ne 0) { throw "Failed to enable blob versioning." }
 
 Write-Host "[+] Ensuring blob container '$ContainerName'..."
+$accountKey = (az storage account keys list --account-name $StorageAccountName --resource-group $ResourceGroupName --query "[0].value" -o tsv).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $accountKey) { throw "Failed to retrieve storage account key." }
 az storage container create `
     --name $ContainerName `
     --account-name $StorageAccountName `
-    --auth-mode login `
+    --account-key $accountKey `
+    --auth-mode key `
     -o none
 if ($LASTEXITCODE -ne 0) { throw "Failed to create container $ContainerName." }
 
@@ -67,7 +70,6 @@ resource_group_name  = "$ResourceGroupName"
 storage_account_name = "$StorageAccountName"
 container_name       = "$ContainerName"
 key                  = "$StateKey"
-use_azuread_auth     = true
 "@ | Set-Content -Path $BackendFile -Encoding UTF8
 
 Write-Host "[OK] Remote state backend ready. Generated $BackendFile."

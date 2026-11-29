@@ -3,7 +3,7 @@
 ## 1. Architecture & Design Decisions
 
 - **Ephemeral AKS, Permanent State Backend (ADR 0002):** `scripts/backend-bootstrap.*` creates a permanent Resource Group (`rg-devsecops-tfstate`) and Azure Storage Account with blob versioning and lease-based state locking outside Terraform's lifecycle. Running `destroy` tears down AKS and networking while preserving Terraform state.
-- **Bootstrap Ordering (ADR 0003):** Terraform sets `apply_root_app = false` by default. The `scripts/bootstrap.*` script enforces the safe sequence:
+- **Bootstrap Ordering (ADR 0003):** Terraform provisions AKS and ArgoCD only; the `scripts/bootstrap.*` script enforces the safe sequence:
   1. `terraform apply` (VNet, Subnet, NSG, 2×`Standard_D2s_v3` AKS with `azure` NetworkPolicy, ArgoCD Helm release)
   2. `az aks get-credentials`
   3. Restore Sealed Secrets master key (`k8s/scripts/seal-secrets.* restore-key`) **before** syncing apps

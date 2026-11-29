@@ -47,10 +47,12 @@ az storage account blob-service-properties update \
   -o none
 
 echo "[+] Ensuring blob container '${CONTAINER_NAME}'..."
+ACCOUNT_KEY="$(az storage account keys list --account-name "${STORAGE_ACCOUNT}" --resource-group "${RG_NAME}" --query '[0].value' -o tsv)"
 az storage container create \
   --name "${CONTAINER_NAME}" \
   --account-name "${STORAGE_ACCOUNT}" \
-  --auth-mode login \
+  --account-key "${ACCOUNT_KEY}" \
+  --auth-mode key \
   -o none
 
 BACKEND_FILE="${TF_DIR}/backend.hcl"
@@ -59,7 +61,6 @@ resource_group_name  = "${RG_NAME}"
 storage_account_name = "${STORAGE_ACCOUNT}"
 container_name       = "${CONTAINER_NAME}"
 key                  = "${STATE_KEY}"
-use_azuread_auth     = true
 EOF
 
 echo "[OK] Remote state backend ready. Generated ${BACKEND_FILE}."

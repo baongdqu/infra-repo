@@ -25,8 +25,8 @@ provider "azurerm" {
   features {}
 }
 
-provider "helm" {
-  kubernetes {
+locals {
+  aks_kube_config = {
     host                   = azurerm_kubernetes_cluster.main.kube_config[0].host
     client_certificate     = base64decode(azurerm_kubernetes_cluster.main.kube_config[0].client_certificate)
     client_key             = base64decode(azurerm_kubernetes_cluster.main.kube_config[0].client_key)
@@ -34,9 +34,18 @@ provider "helm" {
   }
 }
 
+provider "helm" {
+  kubernetes {
+    host                   = local.aks_kube_config.host
+    client_certificate     = local.aks_kube_config.client_certificate
+    client_key             = local.aks_kube_config.client_key
+    cluster_ca_certificate = local.aks_kube_config.cluster_ca_certificate
+  }
+}
+
 provider "kubernetes" {
-  host                   = azurerm_kubernetes_cluster.main.kube_config[0].host
-  client_certificate     = base64decode(azurerm_kubernetes_cluster.main.kube_config[0].client_certificate)
-  client_key             = base64decode(azurerm_kubernetes_cluster.main.kube_config[0].client_key)
-  cluster_ca_certificate = base64decode(azurerm_kubernetes_cluster.main.kube_config[0].cluster_ca_certificate)
+  host                   = local.aks_kube_config.host
+  client_certificate     = local.aks_kube_config.client_certificate
+  client_key             = local.aks_kube_config.client_key
+  cluster_ca_certificate = local.aks_kube_config.cluster_ca_certificate
 }

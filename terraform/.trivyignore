@@ -1,6 +1,14 @@
 # Trivy IaC / Config Exception List (Part 2)
-# Every entry MUST include the Trivy rule ID, affected resource/file, justification, and review date.
-# Reference: https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/#trivyignore
-#
-# Example:
-# AVD-AZU-0040  # AKS API server authorized IP ranges left open for ephemeral student demo access; reviewed 2026-11-29
+# Every entry documents the Trivy rule ID, affected resource, justification, and review date.
+
+# AKS Azure Monitor (oms_agent) intentionally omitted: Part 4 deploys Prometheus + Loki SingleBinary
+# in-cluster to avoid Log Analytics ingestion costs on the $100 student credit (reviewed 2026-11-29).
+AVD-AZU-0040
+
+# AKS API server authorized IP ranges left open by default so teammates on dynamic IPs can run
+# `az aks get-credentials`; override via `var.authorized_ip_ranges` when locking down (reviewed 2026-11-29).
+AVD-AZU-0041
+
+# NSG allows inbound HTTP (80) and HTTPS (443) from Internet for the public NGINX Ingress
+# LoadBalancer and Let's Encrypt ACME HTTP-01 challenges (reviewed 2026-11-29).
+AVD-AZU-0047

@@ -1,23 +1,9 @@
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
-import yaml
 
 TERRAFORM_DIR = Path(__file__).resolve().parent.parent
-INFRA_ROOT = TERRAFORM_DIR.parent
-
-SHA_PIN_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
-
-
-def _extract_uses_refs(workflow: dict) -> list[str]:
-    refs: list[str] = []
-    for job in workflow.get("jobs", {}).values():
-        for step in job.get("steps", []):
-            if "uses" in step:
-                refs.append(step["uses"])
-    return refs
 
 
 def test_terraform_files_define_required_aks_and_backend_contracts():
@@ -28,15 +14,14 @@ def test_terraform_files_define_required_aks_and_backend_contracts():
     outputs_tf = (TERRAFORM_DIR / "outputs.tf").read_text(encoding="utf-8")
 
     assert 'backend "azurerm" {}' in versions_tf
+    assert "locals {" in versions_tf
     assert 'default     = "Standard_D2s_v3"' in variables_tf
     assert "default     = 2" in variables_tf
     assert 'default     = "azure"' in variables_tf
-    assert "default     = false" in variables_tf  # apply_root_app = false (ADR 0003)
 
     assert 'azurerm_kubernetes_cluster" "main"' in aks_tf
     assert "network_policy    = var.network_policy" in aks_tf
     assert 'helm_release" "argocd"' in main_tf
-    assert "var.apply_root_app ? 1 : 0" in main_tf
 
     for out_name in (
         "resource_group_name",
@@ -46,6 +31,13 @@ def test_terraform_files_define_required_aks_and_backend_contracts():
         "argocd_port_forward_command",
     ):
         assert f'output "{out_name}"' in outputs_tf
+
+
+def test_backend_bootstrap_scripts_use_arm_key_auth_for_container_creation():
+    for name in ("backend-bootstrap.sh", "backend-bootstrap.ps1"):
+        content = (TERRAFORM_DIR / "scripts" / name).read_text(encoding="utf-8")
+        assert "--auth-mode key" in content
+        assert "use_azuread_auth" not in content
 
 
 def test_bootstrap_ps1_dry_run_orders_key_restore_before_root_app():
@@ -88,11 +80,3 @@ def test_bootstrap_sh_enforces_adr0003_order():
     idx_restore = content.index("restore-key")
     idx_root = content.index("root-app.yaml")
     assert idx_apply < idx_creds < idx_restore < idx_root
-
-
-def test_infra_workflow_valid_yaml_pinned_actions_and_least_privilege():
-    wf_path = INFRA_ROOT / ".github" / "workflows" / "terraform-ci.yml"
-    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
-    assert wf["permissions"] == {"contents": "read"}
-    for ref in _extract_uses_refs(wf):
-        assert SHA_PIN_RE.fullmatch(ref), f"Action not pinned to full SHA: {ref}"

@@ -1,6 +1,5 @@
-# Phần 2: Cloud Infrastructure as Code (Terraform Azure AKS) & CI
+# Phần 2: Cloud Infrastructure as Code (Terraform Azure AKS)
 /terraform/             @senkochi
-/.github/               @senkochi
 
 # Phần 3: GitOps (ArgoCD App-of-Apps), Kustomize, Sealed Secrets & Ingress/TLS
 /k8s/                   @baongdqu
