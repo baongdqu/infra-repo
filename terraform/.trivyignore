@@ -1,0 +1,6 @@
+# Trivy IaC / Config Exception List (Part 2)
+# Every entry MUST include the Trivy rule ID, affected resource/file, justification, and review date.
+# Reference: https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/#trivyignore
+#
+# Example:
+# AVD-AZU-0040  # AKS API server authorized IP ranges left open for ephemeral student demo access; reviewed 2026-11-29

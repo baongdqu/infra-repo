@@ -1,0 +1,19 @@
+# Terraform local state, cache, and generated backend config
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+backend.hcl
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Python test caches
+__pycache__/
+*.pyc
+.pytest_cache/
