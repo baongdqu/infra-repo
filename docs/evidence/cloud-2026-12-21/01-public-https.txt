@@ -1,0 +1,48 @@
+﻿Public HTTPS verification - AKS Keyboard Shop
+Captured local: 2026-12-21 15:12:14 +07:00
+Captured UTC:   2026-12-21 08:12:14 UTC
+Client: bundled Python ssl.create_default_context() (CERT_REQUIRED + hostname check). No -k/unverified TLS context.
+Note: Windows Schannel curl.exe on this test host failed client-side with SEC_E_NO_CREDENTIALS before TLS; HTTPS was verified with the CA-validating Python/OpenSSL client instead.
+
+===== Python TLS client version =====
+Python 3.12.14
+
+===== HTTP -> HTTPS redirect (plain HTTP, system curl) =====
+--- http://dev.4.144.28.105.sslip.io/healthz ---
+HTTP/1.1 308 Permanent Redirect
+Location: https://dev.4.144.28.105.sslip.io/healthz
+--- http://prod.4.144.28.105.sslip.io/healthz ---
+HTTP/1.1 308 Permanent Redirect
+Location: https://prod.4.144.28.105.sslip.io/healthz
+
+===== Endpoint + certificate validation (dev and production) =====
+=== dev.4.144.28.105.sslip.io ===
+/healthz -> HTTP 200; content-type=text/plain; len_read=3
+  body: ok 
+  HSTS: max-age=31536000; includeSubDomains
+/api/version -> HTTP 200; content-type=application/json; charset=utf-8; len_read=78
+  body: {"commit":"8eb9b183a777c9352a90104f7958b7e69813a2e9","version":"sha-8eb9b18"} 
+  HSTS: max-age=31536000; includeSubDomains
+/api/products -> HTTP 200; content-type=application/json; charset=utf-8; len_read=1000
+  body: {"items":[{"id":10,"name":"Keycap GMK Clone Olivia","category":"keycap","brand":"Generic","description":"Bộ 173 nút, ABS double-shot.","price":1150000,"stock":0,"image_url":"","created_at":"2026-12-21T07:45:35.053Z","updated_at":"2026-12-21T07:45:35.053Z"},{"id":9,"name":"Keycap XDA Retro Beige","category":"keycap","brand":"Akko","description":"Bộ 138 nút, XDA profile, màu retro.","price":650000,"
+  HSTS: max-age=31536000; includeSubDomains
+TLS: TLSv1.3 TLS_AES_256_GCM_SHA384 verify_mode= 2
+subject: ((('commonName', 'dev.4.144.28.105.sslip.io'),),)
+issuer: ((('countryName', 'US'),), (('organizationName', "Let's Encrypt"),), (('commonName', 'YR1'),))
+notBefore: Dec 21 07:05:36 2026 GMT notAfter: Mar 21 07:05:35 2027 GMT
+SAN: (('DNS', 'dev.4.144.28.105.sslip.io'),)
+=== prod.4.144.28.105.sslip.io ===
+/healthz -> HTTP 200; content-type=text/plain; len_read=3
+  body: ok 
+  HSTS: max-age=31536000; includeSubDomains
+/api/version -> HTTP 200; content-type=application/json; charset=utf-8; len_read=78
+  body: {"commit":"7b0bcb246a437cccdee303f85e9a6e978cc04cdc","version":"sha-7b0bcb2"} 
+  HSTS: max-age=31536000; includeSubDomains
+/api/products -> HTTP 200; content-type=application/json; charset=utf-8; len_read=1000
+  body: {"items":[{"id":10,"name":"Keycap GMK Clone Olivia","category":"keycap","brand":"Generic","description":"Bộ 173 nút, ABS double-shot.","price":1150000,"stock":0,"image_url":"","created_at":"2026-12-21T07:48:22.7Z","updated_at":"2026-12-21T07:48:22.7Z"},{"id":9,"name":"Keycap XDA Retro Beige","category":"keycap","brand":"Akko","description":"Bộ 138 nút, XDA profile, màu retro.","price":650000,"stoc
+  HSTS: max-age=31536000; includeSubDomains
+TLS: TLSv1.3 TLS_AES_256_GCM_SHA384 verify_mode= 2
+subject: ((('commonName', 'prod.4.144.28.105.sslip.io'),),)
+issuer: ((('countryName', 'US'),), (('organizationName', "Let's Encrypt"),), (('commonName', 'YR2'),))
+notBefore: Dec 21 07:05:36 2026 GMT notAfter: Mar 21 07:05:35 2027 GMT
+SAN: (('DNS', 'prod.4.144.28.105.sslip.io'),)

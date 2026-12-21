@@ -1,0 +1,45 @@
+﻿CI/CD, GHCR and GitOps evidence - Keyboard Shop
+Captured local: 2026-12-21 15:12:14 +07:00
+Captured UTC:   2026-12-21 08:12:14 UTC
+
+===== app-repo current commit =====
+8eb9b18 chore(ci): add temporary GHCR package visibility diagnostic
+7b0bcb2 fix(ci): use nginx 1.31.7 runtime with upstream security fixes
+2083705 fix(ci): use patched nginx runtime and filter SARIF severities correctly
+3991889 fix(ci): refresh Alpine runtime and scan image vulnerabilities only
+973a43d ci: set Go coverage gate to current 20% baseline
+
+===== infra-repo current commits =====
+5da448d fix(gitops): source sealed-secrets chart from release v0.41.2 git tag
+6fb62a4 fix(argocd): raise application-controller memory limit to 1Gi
+a7a2c5d fix(ingress): use /healthz for Azure LB probes
+2d61810 fix(gitops): apply production HPAs after workloads are healthy
+7b2034c fix(k8s): run migration Job as ArgoCD Sync hook
+223cf3f fix(k8s): declare explicit selector on migration Job for ArgoCD replace
+06452ee chore(dev): bump image tag to sha-8eb9b18
+8ba1076 chore(gitops): configure sslip.io hosts and promoted GHCR images
+6ba503e fix(terraform): keep OIDC issuer enabled as required by AKS
+62ed1cc chore(dev): bump image tag to sha-7b0bcb2
+7e1f696 fix(terraform): default AKS to allowed eastasia and fix state bootstrap checks
+f0dc49e feat(k8s): migrate GitOps to Keyboard Shop stack
+0672bf1 docs: add comprehensive root README for infra-repo
+72fb4e4 feat(part2): add Terraform AKS infrastructure, Bootstrap scripts, and IaC CI (#2)
+
+===== GitHub Actions runs (app-repo) =====
+completed	success	Diagnose GHCR package visibility	Diagnose GHCR package visibility	main	workflow_dispatch	50753764117	27s	2026-12-21T07:44:18Z
+completed	success	chore(ci): add temporary GHCR package visibility diagnostic	CI DevSecOps Pipeline	main	push	50753761798	3m32s	2026-12-21T07:44:17Z
+completed	success	fix(ci): use nginx 1.31.7 runtime with upstream security fixes	CI DevSecOps Pipeline	main	push	50752244115	4m1s	2026-12-21T07:33:28Z
+completed	failure	fix(ci): use patched nginx runtime and filter SARIF severities correctly	CI DevSecOps Pipeline	main	push	50751714979	3m23s	2026-12-21T07:29:56Z
+completed	failure	fix(ci): refresh Alpine runtime and scan image vulnerabilities only	CI DevSecOps Pipeline	main	push	50750864525	3m6s	2026-12-21T07:23:59Z
+completed	failure	ci: set Go coverage gate to current 20% baseline	CI DevSecOps Pipeline	main	push	50749462098	3m48s	2026-12-21T07:14:11Z
+completed	failure	ci: build and gate Go be + React fe pipeline	CI DevSecOps Pipeline	main	push	50748618679	1m4s	2026-12-21T07:08:07Z
+completed	failure	ci: make app-repo upstream sync manual-only	CI DevSecOps Pipeline	main	push	50251186258	51s	2026-12-18T07:48:33Z
+
+===== GHCR package visibility diagnostic run =====
+{"conclusion":"success","displayTitle":"Diagnose GHCR package visibility","headSha":"8eb9b183a777c9352a90104f7958b7e69813a2e9","status":"completed","url":"https://github.com/baongdqu/app-repo/actions/runs/50753764117"}
+
+===== GHCR public image manifests (manifest inspect exit code) =====
+ghcr.io/baongdqu/app-repo/fe:sha-8eb9b18 -> docker manifest inspect exit=0
+ghcr.io/baongdqu/app-repo/be:sha-8eb9b18 -> docker manifest inspect exit=0
+ghcr.io/baongdqu/app-repo/fe:sha-7b0bcb2 -> docker manifest inspect exit=0
+ghcr.io/baongdqu/app-repo/be:sha-7b0bcb2 -> docker manifest inspect exit=0

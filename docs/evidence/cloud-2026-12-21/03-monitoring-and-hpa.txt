@@ -1,0 +1,86 @@
+﻿Monitoring and autoscaling snapshot - AKS Keyboard Shop
+Captured local: 2026-12-21 15:12:14 +07:00
+Captured UTC:   2026-12-21 08:12:14 UTC
+
+===== Monitoring pods =====
+NAME                                                        READY   STATUS    RESTARTS   AGE   IP           NODE                             NOMINATED NODE   READINESS GATES
+alertmanager-kube-prometheus-stack-alertmanager-0           2/2     Running   0          26m   10.10.1.41   aks-system-29804302-vmss000000   <none>           <none>
+kube-prometheus-stack-grafana-5869d99cdf-4lldh              3/3     Running   0          26m   10.10.1.20   aks-system-29804302-vmss000001   <none>           <none>
+kube-prometheus-stack-kube-state-metrics-75fdcf4cd5-bl5j4   1/1     Running   0          26m   10.10.1.40   aks-system-29804302-vmss000000   <none>           <none>
+kube-prometheus-stack-operator-78d66fc9bc-nrhjm             1/1     Running   0          26m   10.10.1.32   aks-system-29804302-vmss000001   <none>           <none>
+kube-prometheus-stack-prometheus-node-exporter-fzkkl        1/1     Running   0          26m   10.10.1.4    aks-system-29804302-vmss000001   <none>           <none>
+kube-prometheus-stack-prometheus-node-exporter-g9659        1/1     Running   0          26m   10.10.1.5    aks-system-29804302-vmss000000   <none>           <none>
+loki-0                                                      2/2     Running   0          27m   10.10.1.52   aks-system-29804302-vmss000000   <none>           <none>
+loki-canary-6dzlz                                           1/1     Running   0          27m   10.10.1.50   aks-system-29804302-vmss000000   <none>           <none>
+loki-canary-vtqkh                                           1/1     Running   0          27m   10.10.1.22   aks-system-29804302-vmss000001   <none>           <none>
+prometheus-kube-prometheus-stack-prometheus-0               2/2     Running   0          17m   10.10.1.23   aks-system-29804302-vmss000001   <none>           <none>
+promtail-fhsmt                                              1/1     Running   0          28m   10.10.1.17   aks-system-29804302-vmss000001   <none>           <none>
+promtail-jlmr2                                              1/1     Running   0          28m   10.10.1.59   aks-system-29804302-vmss000000   <none>           <none>
+
+===== ServiceMonitors =====
+NAME                                             AGE
+be-servicemonitor                                25m
+kube-prometheus-stack-alertmanager               26m
+kube-prometheus-stack-apiserver                  26m
+kube-prometheus-stack-coredns                    26m
+kube-prometheus-stack-grafana                    26m
+kube-prometheus-stack-kube-controller-manager    26m
+kube-prometheus-stack-kube-etcd                  26m
+kube-prometheus-stack-kube-proxy                 17m
+kube-prometheus-stack-kube-scheduler             17m
+kube-prometheus-stack-kube-state-metrics         17m
+kube-prometheus-stack-kubelet                    17m
+kube-prometheus-stack-operator                   17m
+kube-prometheus-stack-prometheus                 17m
+kube-prometheus-stack-prometheus-node-exporter   17m
+
+===== be ServiceMonitor (labels + spec; captured 2026-12-21 15:14:50 +07:00 UTC+7) =====
+labels={"app":"be","argocd.argoproj.io/instance":"monitoring-resources","release":"kube-prometheus-stack"}
+spec={"endpoints":[{"interval":"15s","path":"/metrics","port":"http","scrapeTimeout":"10s"}],"namespaceSelector":{"matchNames":["dev","production"]},"selector":{"matchLabels":{"app":"be"}},"targetLabels":["app"]}
+
+===== Prometheus query up{namespace=~"dev|production",service="be"} =====
+up=1 ns=production pod=be-75b755589f-4964b job=be instance=10.10.1.19:5000
+up=1 ns=production pod=be-75b755589f-zqvzd job=be instance=10.10.1.48:5000
+up=1 ns=dev pod=be-754b9f578-4lcn8 job=be instance=10.10.1.27:5000
+
+===== Prometheus be ServiceMonitor active targets =====
+activeTargets total = 20
+health=up job=be ns=production pod=be-75b755589f-4964b url=http://10.10.1.19:5000/metrics lastError=
+health=up job=be ns=production pod=be-75b755589f-zqvzd url=http://10.10.1.48:5000/metrics lastError=
+health=up job=be ns=dev pod=be-754b9f578-4lcn8 url=http://10.10.1.27:5000/metrics lastError=
+
+===== Alertmanager generated config: receivers/routes only (no secrets) =====
+route:
+  receiver: "null"
+  - receiver: "null"
+
+===== Production HPA =====
+NAME     REFERENCE       TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+be-hpa   Deployment/be   cpu: 0%/70%   2         4         2          24m
+fe-hpa   Deployment/fe   cpu: 1%/70%   2         4         2          24m
+
+===== Production HPA describe =====
+
+Name:                                                  be-hpa
+Reference:                                             Deployment/be
+Metrics:                                               ( current / target )
+Min replicas:                                          2
+Max replicas:                                          4
+Deployment pods:                                       2 current / 2 desired
+Conditions:
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu 
+resource utilization (percentage of request)
+Name:                                                  fe-hpa
+Reference:                                             Deployment/fe
+Metrics:                                               ( current / target )
+Min replicas:                                          2
+Max replicas:                                          4
+Deployment pods:                                       2 current / 2 desired
+Conditions:
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu 
+resource utilization (percentage of request)
+
+===== Dev HPA (not configured in dev overlay by design) =====
+No resources found in dev namespace.

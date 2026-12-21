@@ -1,0 +1,38 @@
+﻿Azure AKS factual snapshot - AKS Keyboard Shop
+Captured local: 2026-12-21 15:12:14 +07:00
+Captured UTC:   2026-12-21 08:12:14 UTC
+
+===== AKS cluster properties =====
+{
+  "fqdn": "devsecops-aks-x4su2xq2.hcp.eastasia.azmk8s.io",
+  "kubernetesVersion": "1.36",
+  "loadBalancerSku": "standard",
+  "location": "eastasia",
+  "mode": "System",
+  "name": "aks-devsecops",
+  "networkMode": null,
+  "networkPlugin": "azure",
+  "nodeCount": 2,
+  "nodeResourceGroup": "MC_rg-devsecops-aks_aks-devsecops_eastasia",
+  "osType": "Linux",
+  "powerState": "Running",
+  "resourceGroup": "rg-devsecops-aks",
+  "vmSize": "Standard_D2s_v3"
+}
+
+===== AKS list =====
+Name           Location    Version    ResourceGroup
+-------------  ----------  ---------  ----------------
+aks-devsecops  eastasia    1.36       rg-devsecops-aks
+
+===== Node resource group public IPs =====
+Name                                         Ip             Sku
+-------------------------------------------  -------------  --------
+8de647ac-7994-42ea-8dc2-82c5cd659af7         20.255.112.84  Standard
+kubernetes-a629c72fa23d34a37b8ef1eecfcf8df3  4.144.28.105   Standard
+
+===== Load balancer probes =====
+probe=a629c72fa23d34a37b8ef1eecfcf8df3-TCP-80 protocol=Http port=31873 requestPath=/healthz interval=5
+probe=a629c72fa23d34a37b8ef1eecfcf8df3-TCP-443 protocol=Https port=30786 requestPath=/healthz interval=5
+rule=a629c72fa23d34a37b8ef1eecfcf8df3-TCP-80 protocol=Tcp frontendPort=80 backendPort=80
+rule=a629c72fa23d34a37b8ef1eecfcf8df3-TCP-443 protocol=Tcp frontendPort=443 backendPort=443

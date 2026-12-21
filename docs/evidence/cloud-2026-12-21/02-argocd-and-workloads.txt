@@ -1,0 +1,276 @@
+﻿ArgoCD and cluster workload snapshot - AKS Keyboard Shop
+Captured local: 2026-12-21 15:12:14 +07:00
+Captured UTC:   2026-12-21 08:12:14 UTC
+
+===== ArgoCD applications =====
+NAME                    SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+app-dev                 Synced        Healthy         5da448df08a05ee8e457d335abfab2366fd64e7f   default
+app-production          Synced        Healthy         5da448df08a05ee8e457d335abfab2366fd64e7f   default
+cert-manager            OutOfSync     Healthy         v1.16.2                                    default
+cert-manager-issuers    Synced        Healthy         5da448df08a05ee8e457d335abfab2366fd64e7f   default
+ingress-nginx           Synced        Healthy         4.11.3                                     default
+kube-prometheus-stack   Synced        Healthy                                                    default
+loki                    Synced        Healthy                                                    default
+monitoring-resources    Synced        Healthy         5da448df08a05ee8e457d335abfab2366fd64e7f   default
+promtail                Synced        Healthy                                                    default
+root-app                Synced        Healthy         5da448df08a05ee8e457d335abfab2366fd64e7f   default
+sealed-secrets          Synced        Healthy         51799eb6dd970239e356c1ccffd354fe74408700   default
+
+===== ArgoCD application status details =====
+root-app: sync=Synced health=Healthy operationPhase=Succeeded revision=5da448df08a05ee8e457d335abfab2366fd64e7f finishedAt=2026-12-21T08:09:07Z
+  message=successfully synced (all tasks run)
+ingress-nginx: sync=Synced health=Healthy operationPhase=Succeeded revision=4.11.3 finishedAt=2026-12-21T08:02:00Z
+  message=successfully synced (no more tasks)
+cert-manager: sync=OutOfSync health=Healthy operationPhase=Succeeded revision=v1.16.2 finishedAt=2026-12-21T08:09:52Z
+  message=successfully synced (all tasks run)
+  drift: admissionregistration.k8s.io/ValidatingWebhookConfiguration /cert-manager-webhook sync=OutOfSync health= msg=
+cert-manager-issuers: sync=Synced health=Healthy operationPhase=Succeeded revision=5da448df08a05ee8e457d335abfab2366fd64e7f finishedAt=2026-12-21T07:45:17Z
+  message=successfully synced (all tasks run)
+sealed-secrets: sync=Synced health=Healthy operationPhase=Succeeded revision=51799eb6dd970239e356c1ccffd354fe74408700 finishedAt=2026-12-21T08:09:39Z
+  message=successfully synced (all tasks run)
+kube-prometheus-stack: sync=Synced health=Healthy operationPhase=Error revision= finishedAt=2026-12-21T08:06:36Z
+  message=ComparisonError: Failed to compare desired state to live state: failed to calculate diff: error calculating structured merge diff: error building typed value from live resource: .status.terminatingReplicas: field not declared in schema (retried 5 times).
+  drift: /ServiceAccount monitoring/kube-prometheus-stack-admission sync= health= msg=
+  drift: rbac.authorization.k8s.io/ClusterRole /kube-prometheus-stack-admission sync= health= msg=
+  drift: rbac.authorization.k8s.io/ClusterRoleBinding /kube-prometheus-stack-admission sync= health= msg=
+  drift: rbac.authorization.k8s.io/Role monitoring/kube-prometheus-stack-admission sync= health= msg=
+  drift: rbac.authorization.k8s.io/RoleBinding monitoring/kube-prometheus-stack-admission sync= health= msg=
+loki: sync=Synced health=Healthy operationPhase=Succeeded revision= finishedAt=2026-12-21T07:44:52Z
+  message=successfully synced (all tasks run)
+promtail: sync=Synced health=Healthy operationPhase=Succeeded revision= finishedAt=2026-12-21T07:44:48Z
+  message=successfully synced (all tasks run)
+monitoring-resources: sync=Synced health=Healthy operationPhase=Succeeded revision=5da448df08a05ee8e457d335abfab2366fd64e7f finishedAt=2026-12-21T07:47:24Z
+  message=successfully synced (all tasks run)
+app-dev: sync=Synced health=Healthy operationPhase=Succeeded revision=5da448df08a05ee8e457d335abfab2366fd64e7f finishedAt=2026-12-21T08:04:03Z
+  message=successfully synced (all tasks run)
+  drift: batch/Job dev/db-migrate sync= health= msg=
+app-production: sync=Synced health=Healthy operationPhase=Succeeded revision=5da448df08a05ee8e457d335abfab2366fd64e7f finishedAt=2026-12-21T08:04:05Z
+  message=successfully synced (all tasks run)
+  drift: batch/Job production/db-migrate sync= health= msg=
+
+===== ArgoCD controller pod and resources =====
+NAME                              READY   STATUS    RESTARTS   AGE   IP           NODE                             NOMINATED NODE   READINESS GATES
+argocd-application-controller-0   1/1     Running   0          11m   10.10.1.26   aks-system-29804302-vmss000001   <none>           <none>
+{"limits":{"cpu":"1","memory":"1Gi"},"requests":{"cpu":"250m","memory":"512Mi"}}
+
+===== Nodes =====
+NAME                             STATUS   ROLES    AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+aks-system-29804302-vmss000000   Ready    <none>   39m   v1.36.6   10.10.1.5     <none>        Ubuntu 24.04.5 LTS   6.8.0-1077-azure (amd64)   containerd://2.3.7-6
+aks-system-29804302-vmss000001   Ready    <none>   39m   v1.36.6   10.10.1.4     <none>        Ubuntu 24.04.5 LTS   6.8.0-1077-azure (amd64)   containerd://2.3.7-6
+
+===== Namespaces =====
+NAME              STATUS   AGE
+argocd            Active   30m
+cert-manager      Active   28m
+default           Active   41m
+dev               Active   32m
+ingress-nginx     Active   28m
+kube-node-lease   Active   41m
+kube-public       Active   41m
+kube-system       Active   41m
+monitoring        Active   27m
+production        Active   32m
+sealed-secrets    Active   3m14s
+
+===== Namespace dev resources =====
+NAME                    READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                     SELECTOR
+deployment.apps/be      1/1     1            1           27m   be           ghcr.io/baongdqu/app-repo/be:sha-8eb9b18   app=be
+deployment.apps/fe      1/1     1            1           26m   fe           ghcr.io/baongdqu/app-repo/fe:sha-8eb9b18   app=fe
+deployment.apps/redis   1/1     1            1           28m   redis        redis:7.4-alpine                           app=redis
+
+NAME                              DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                                     SELECTOR
+replicaset.apps/be-65b5f5b56c     0         0         0       27m   be           ghcr.io/baongdqu/app-repo/be:sha-7b0bcb2   app=be,pod-template-hash=65b5f5b56c
+replicaset.apps/be-754b9f578      1         1         1       19m   be           ghcr.io/baongdqu/app-repo/be:sha-8eb9b18   app=be,pod-template-hash=754b9f578
+replicaset.apps/fe-6d5fbc9685     1         1         1       19m   fe           ghcr.io/baongdqu/app-repo/fe:sha-8eb9b18   app=fe,pod-template-hash=6d5fbc9685
+replicaset.apps/fe-7f6dbb49db     0         0         0       26m   fe           ghcr.io/baongdqu/app-repo/fe:sha-7b0bcb2   app=fe,pod-template-hash=7f6dbb49db
+replicaset.apps/redis-6cd599848   1         1         1       28m   redis        redis:7.4-alpine                           app=redis,pod-template-hash=6cd599848
+
+NAME                        READY   STATUS      RESTARTS   AGE     IP           NODE                             NOMINATED NODE   READINESS GATES
+pod/be-754b9f578-4lcn8      1/1     Running     0          19m     10.10.1.27   aks-system-29804302-vmss000001   <none>           <none>
+pod/db-migrate-n2s6z        0/1     Completed   0          8m52s   10.10.1.60   aks-system-29804302-vmss000000   <none>           <none>
+pod/fe-6d5fbc9685-dxf4f     1/1     Running     0          19m     10.10.1.30   aks-system-29804302-vmss000001   <none>           <none>
+pod/mysql-0                 1/1     Running     0          28m     10.10.1.14   aks-system-29804302-vmss000001   <none>           <none>
+pod/redis-6cd599848-csjdw   1/1     Running     0          28m     10.10.1.25   aks-system-29804302-vmss000001   <none>           <none>
+
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/be      ClusterIP   10.20.17.89     <none>        5000/TCP   27m   app=be
+service/fe      ClusterIP   10.20.123.63    <none>        80/TCP     26m   app=fe
+service/mysql   ClusterIP   None            <none>        3306/TCP   28m   app=mysql
+service/redis   ClusterIP   10.20.225.129   <none>        6379/TCP   28m   app=redis
+
+NAME                                    CLASS   HOSTS                       ADDRESS        PORTS     AGE
+ingress.networking.k8s.io/app-ingress   nginx   dev.4.144.28.105.sslip.io   4.144.28.105   80, 443   19m
+
+NAME                                  READY   SECRET    ISSUER             STATUS                                          AGE
+certificate.cert-manager.io/app-tls   True    app-tls   letsencrypt-prod   Certificate is up to date and has not expired   9m4s
+
+NAME                                              STATE   ISSUER             REASON   AGE
+order.acme.cert-manager.io/app-tls-1-2363413651   valid   letsencrypt-prod            8m57s
+
+NAME                                       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/mysql-data-mysql-0   Bound    pvc-4744dc78-e803-4b93-a279-2b09d5a6cd61   2Gi        RWO            default        <unset>                 28m   Filesystem
+
+NAME                                                            POD-SELECTOR   AGE
+networkpolicy.networking.k8s.io/allow-be-and-migrate-to-mysql   app=mysql      27m
+networkpolicy.networking.k8s.io/allow-be-to-redis               app=redis      27m
+
+NAME                   STATUS     COMPLETIONS   DURATION   AGE     CONTAINERS   IMAGES                    SELECTOR
+job.batch/db-migrate   Complete   1/1           10s        8m53s   migrate      migrate/migrate:v4.18.3   batch.kubernetes.io/controller-uid=c6a6d762-947b-4327-8c99-c75ca1920794
+
+===== dev certificate conditions =====
+[{"lastTransitionTime":"2026-12-21T08:04:08Z","message":"Certificate is up to date and has not expired","observedGeneration":1,"reason":"Ready","status":"True","type":"Ready"}]
+
+===== dev recent certificate/ACME events =====
+
+18m         Normal    Killing                  pod/cm-acme-http-solver-b7hkk               Stopping container 
+acmesolver
+9m6s        Normal    Issuing                  certificate/app-tls                         Issuing certificate as 
+Secret does not exist
+8m58s       Normal    Started                  challenge/app-tls-1-2363413651-1342897291   Challenge scheduled for 
+processing
+8m56s       Normal    Pulled                   pod/cm-acme-http-solver-prqx6               Container image 
+"quay.io/jetstack/cert-manager-acmesolver:v1.16.2" already present on machine and can be accessed by the pod
+8m55s       Normal    Started                  pod/cm-acme-http-solver-prqx6               Container started
+8m47s       Normal    Pulled                   pod/db-migrate-n2s6z                        Successfully pulled image 
+"migrate/migrate:v4.18.3" in 6.124s (6.124s including waiting). Image size: 20190513 bytes.
+8m47s       Normal    Started                  pod/db-migrate-n2s6z                        Container started
+8m44s       Normal    Completed                job/db-migrate                              Job completed
+8m36s       Normal    Killing                  pod/cm-acme-http-solver-prqx6               Stopping container 
+acmesolver
+8m35s       Normal    Complete                 order/app-tls-1-2363413651                  Order completed successfully
+8m34s       Normal    CertificateIssued        certificaterequest/app-tls-1                Certificate fetched from 
+issuer successfully
+8m34s       Normal    Issuing                  certificate/app-tls                         The certificate has been 
+successfully issued
+
+===== dev ingress details =====
+ingress/app-ingress host=dev.4.144.28.105.sslip.io tlsSecret=app-tls issuer=letsencrypt-prod loadBalancer=4.144.28.105
+
+===== Namespace production resources =====
+NAME                    READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                     SELECTOR
+deployment.apps/be      2/2     2            2           19m   be           ghcr.io/baongdqu/app-repo/be:sha-7b0bcb2   app=be
+deployment.apps/fe      2/2     2            2           19m   fe           ghcr.io/baongdqu/app-repo/fe:sha-7b0bcb2   app=fe
+deployment.apps/redis   1/1     1            1           25m   redis        redis:7.4-alpine                           app=redis
+
+NAME                              DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                                     SELECTOR
+replicaset.apps/be-75b755589f     2         2         2       19m   be           ghcr.io/baongdqu/app-repo/be:sha-7b0bcb2   app=be,pod-template-hash=75b755589f
+replicaset.apps/fe-7877f89bc5     2         2         2       19m   fe           ghcr.io/baongdqu/app-repo/fe:sha-7b0bcb2   app=fe,pod-template-hash=7877f89bc5
+replicaset.apps/redis-6cd599848   1         1         1       25m   redis        redis:7.4-alpine                           app=redis,pod-template-hash=6cd599848
+
+NAME                        READY   STATUS      RESTARTS   AGE     IP           NODE                             NOMINATED NODE   READINESS GATES
+pod/be-75b755589f-4964b     1/1     Running     0          19m     10.10.1.19   aks-system-29804302-vmss000001   <none>           <none>
+pod/be-75b755589f-zqvzd     1/1     Running     0          19m     10.10.1.48   aks-system-29804302-vmss000000   <none>           <none>
+pod/db-migrate-skbn6        0/1     Completed   0          8m54s   10.10.1.37   aks-system-29804302-vmss000000   <none>           <none>
+pod/fe-7877f89bc5-7c49s     1/1     Running     0          19m     10.10.1.49   aks-system-29804302-vmss000000   <none>           <none>
+pod/fe-7877f89bc5-q9pfd     1/1     Running     0          19m     10.10.1.33   aks-system-29804302-vmss000001   <none>           <none>
+pod/mysql-0                 1/1     Running     0          25m     10.10.1.51   aks-system-29804302-vmss000000   <none>           <none>
+pod/redis-6cd599848-j46gr   1/1     Running     0          25m     10.10.1.13   aks-system-29804302-vmss000001   <none>           <none>
+
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/be      ClusterIP   10.20.100.243   <none>        5000/TCP   19m   app=be
+service/fe      ClusterIP   10.20.111.40    <none>        80/TCP     19m   app=fe
+service/mysql   ClusterIP   None            <none>        3306/TCP   25m   app=mysql
+service/redis   ClusterIP   10.20.94.178    <none>        6379/TCP   25m   app=redis
+
+NAME                                    CLASS   HOSTS                        ADDRESS        PORTS     AGE
+ingress.networking.k8s.io/app-ingress   nginx   prod.4.144.28.105.sslip.io   4.144.28.105   80, 443   19m
+
+NAME                                  READY   SECRET    ISSUER             STATUS                                          AGE
+certificate.cert-manager.io/app-tls   True    app-tls   letsencrypt-prod   Certificate is up to date and has not expired   9m7s
+
+NAME                                              STATE   ISSUER             REASON   AGE
+order.acme.cert-manager.io/app-tls-1-1517467893   valid   letsencrypt-prod            9m1s
+
+NAME                                         REFERENCE       TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/be-hpa   Deployment/be   cpu: 0%/70%   2         4         2          24m
+horizontalpodautoscaler.autoscaling/fe-hpa   Deployment/fe   cpu: 1%/70%   2         4         2          24m
+
+NAME                                       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/mysql-data-mysql-0   Bound    pvc-535adaa9-e980-4eef-90cc-49db35bc8957   5Gi        RWO            default        <unset>                 25m   Filesystem
+
+NAME                                                            POD-SELECTOR   AGE
+networkpolicy.networking.k8s.io/allow-be-and-migrate-to-mysql   app=mysql      24m
+networkpolicy.networking.k8s.io/allow-be-to-redis               app=redis      24m
+
+NAME                   STATUS     COMPLETIONS   DURATION   AGE     CONTAINERS   IMAGES                    SELECTOR
+job.batch/db-migrate   Complete   1/1           8s         8m54s   migrate      migrate/migrate:v4.18.3   batch.kubernetes.io/controller-uid=2988bc00-ad5e-43e6-8923-c67a044ae376
+
+===== production certificate conditions =====
+[{"lastTransitionTime":"2026-12-21T08:04:08Z","message":"Certificate is up to date and has not expired","observedGeneration":1,"reason":"Ready","status":"True","type":"Ready"}]
+
+===== production recent certificate/ACME events =====
+
+18m         Warning   Failed                         certificate/app-tls                         The certificate 
+request has failed to complete and will be retried: Failed to wait for order resource "app-tls-1-1517467893" to become 
+ready: order is in "invalid" state:
+9m8s        Normal    Issuing                        certificate/app-tls                         Issuing certificate 
+as Secret does not exist
+9m1s        Normal    Started                        challenge/app-tls-1-1517467893-2934698920   Challenge scheduled 
+for processing
+8m59s       Normal    Pulled                         pod/cm-acme-http-solver-2d5dm               Container image 
+"quay.io/jetstack/cert-manager-acmesolver:v1.16.2" already present on machine and can be accessed by the pod
+8m58s       Normal    Started                        pod/cm-acme-http-solver-2d5dm               Container started
+8m50s       Normal    Started                        pod/db-migrate-skbn6                        Container started
+8m50s       Normal    Pulled                         pod/db-migrate-skbn6                        Successfully pulled 
+image "migrate/migrate:v4.18.3" in 3.872s (3.872s including waiting). Image size: 20190513 bytes.
+8m47s       Normal    Completed                      job/db-migrate                              Job completed
+8m39s       Normal    Killing                        pod/cm-acme-http-solver-2d5dm               Stopping container 
+acmesolver
+8m37s       Normal    CertificateIssued              certificaterequest/app-tls-1                Certificate fetched 
+from issuer successfully
+8m37s       Normal    Complete                       order/app-tls-1-1517467893                  Order completed 
+successfully
+8m37s       Normal    Issuing                        certificate/app-tls                         The certificate has 
+been successfully issued
+
+===== production ingress details =====
+ingress/app-ingress host=prod.4.144.28.105.sslip.io tlsSecret=app-tls issuer=letsencrypt-prod loadBalancer=4.144.28.105
+
+===== ingress-nginx controller service and service annotations =====
+NAME                       TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)                      AGE   SELECTOR
+ingress-nginx-controller   LoadBalancer   10.20.62.245   4.144.28.105   80:31873/TCP,443:30786/TCP   28m   app.kubernetes.io/component=controller,app.kubernetes.io/instance=ingress-nginx,app.kubernetes.io/name=ingress-nginx
+
+===== ingress-nginx annotations =====
+{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"v1\",\"kind\":\"Service\",\"metadata\":{\"annotations\":{\"service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path\":\"/healthz\"},\"labels\":{\"app.kubernetes.io/component\":\"controller\",\"app.kubernetes.io/instance\":\"ingress-nginx\",\"app.kubernetes.io/managed-by\":\"Helm\",\"app.kubernetes.io/name\":\"ingress-nginx\",\"app.kubernetes.io/part-of\":\"ingress-nginx\",\"app.kubernetes.io/version\":\"1.11.3\",\"argocd.argoproj.io/instance\":\"ingress-nginx\",\"helm.sh/chart\":\"ingress-nginx-4.11.3\"},\"name\":\"ingress-nginx-controller\",\"namespace\":\"ingress-nginx\"},\"spec\":{\"ipFamilies\":[\"IPv4\"],\"ipFamilyPolicy\":\"SingleStack\",\"ports\":[{\"appProtocol\":\"http\",\"name\":\"http\",\"port\":80,\"protocol\":\"TCP\",\"targetPort\":\"http\"},{\"appProtocol\":\"https\",\"name\":\"https\",\"port\":443,\"protocol\":\"TCP\",\"targetPort\":\"https\"}],\"selector\":{\"app.kubernetes.io/component\":\"controller\",\"app.kubernetes.io/instance\":\"ingress-nginx\",\"app.kubernetes.io/name\":\"ingress-nginx\"},\"type\":\"LoadBalancer\"}}\n","service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path":"/healthz"}
+
+===== Ingress-nginx controller pod log tail (TLS/ACME/HTTPS requests) =====
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /.env.google HTTP/2.0" 200 561 "-" "curl/8.6.0" 17 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 bf6a507dcd3e7a1be41d7de530a4b3c7
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /.env.github HTTP/2.0" 200 561 "-" "curl/8.6.0" 17 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 bb7f0144dccf9ccdf1408f8879240d02
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /.env.dusk.local HTTP/2.0" 200 561 "-" "curl/8.6.0" 20 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 9a16b155013db761b9100820ec78ba0a
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /.env.db HTTP/2.0" 200 561 "-" "curl/8.6.0" 14 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 cc24662dfa3fd0e9a151156c4f696c87
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /static/js/main.js.map HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36" 90 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 e7b95afb6d88dd42657387d45c35b9e7
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /old/.git/ HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36" 26 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 3139ea7ed2a5a1019478c16154897d09
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /.environment HTTP/2.0" 200 561 "-" "curl/8.6.0" 18 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 98f95f37b05c9941cfa1bf4addc35b41
+10.10.1.4 - - [21/Dec/2026:08:08:13 +0000] "GET /old/.git/config HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" 116 0.478 [dev-fe-80] [] 10.10.1.30:8080 561 0.478 200 bf1488c120c6f3e2d142c1e655e8e558
+10.10.1.5 - - [21/Dec/2026:08:08:17 +0000] "GET /Gemfile.lock HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0" 468 0.001 [dev-fe-80] [] 10.10.1.30:8080 561 0.001 200 939feed6661cb433363758c97e187b87
+10.10.1.5 - - [21/Dec/2026:08:08:17 +0000] "GET /go.sum HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" 167 0.001 [dev-fe-80] [] 10.10.1.30:8080 561 0.000 200 f7b6ee26ea926220b0ee81fcad3d2b49
+10.10.1.5 - - [21/Dec/2026:08:08:18 +0000] "GET /.env.vault HTTP/2.0" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0" 27 0.001 [dev-fe-80] [] 10.10.1.30:8080 561 0.001 200 353f2bb8f3818794e9d5d0fe2c31e74c
+10.10.1.4 - - [21/Dec/2026:08:08:48 +0000] "GET / HTTP/1.1" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" 246 0.000 [production-fe-80] [] 10.10.1.49:8080 561 0.001 200 1adf158796982386e27dc77b69849a11
+10.10.1.4 - - [21/Dec/2026:08:09:36 +0000] "GET / HTTP/1.1" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" 246 0.003 [production-fe-80] [] 10.10.1.33:8080 561 0.003 200 44f8954ebb42c5bf04c4d76931268775
+10.10.1.5 - - [21/Dec/2026:08:09:36 +0000] "GET / HTTP/1.1" 200 561 "https://prod.4.144.28.105.sslip.io" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_9_5) AppleWebKit/601.4.4 (KHTML, like Gecko) Version/9.0.3 Safari/537.86.4" 292 0.000 [production-fe-80] [] 10.10.1.49:8080 561 0.000 200 b07f271c7694f89ea88ed1e98fda5396
+10.10.1.5 - - [21/Dec/2026:08:09:38 +0000] "GET /favicon.svg HTTP/1.1" 200 329 "https://prod.4.144.28.105.sslip.io" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_9_5) AppleWebKit/601.4.4 (KHTML, like Gecko) Version/9.0.3 Safari/537.86.4" 303 0.001 [production-fe-80] [] 10.10.1.33:8080 329 0.000 200 4d2cbf53f2560f6458c59e8a0f09f727
+10.10.1.4 - - [21/Dec/2026:08:10:37 +0000] "GET / HTTP/1.1" 308 164 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" 221 0.000 [dev-fe-80] [] - - - - d3ad156ed3324ddf1d00b7b95427d9af
+10.10.1.5 - - [21/Dec/2026:08:10:37 +0000] "GET / HTTP/1.1" 200 561 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" 945 0.004 [dev-fe-80] [] 10.10.1.30:8080 561 0.004 200 78d3361a8b4b286e40f9442fdc57a524
+10.10.1.5 - - [21/Dec/2026:08:12:09 +0000] "GET / HTTP/1.1" 308 164 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 527 0.000 [production-fe-80] [] - - - - d88bc4d08826294b67af9f9d4deda63d
+10.10.1.4 - - [21/Dec/2026:08:12:10 +0000] "GET / HTTP/2.0" 200 561 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 510 0.000 [production-fe-80] [] 10.10.1.49:8080 561 0.000 200 72bcb088c045291907e66658ff93e726
+10.10.1.4 - - [21/Dec/2026:08:12:10 +0000] "GET /assets/index-dYQLJI69.css HTTP/2.0" 200 5413 "https://prod.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 65 0.002 [production-fe-80] [] 10.10.1.49:8080 5426 0.002 200 14ff029c713c0c69925db49c03fb69e3
+10.10.1.4 - - [21/Dec/2026:08:12:11 +0000] "GET /assets/index-Dek_qxdT.js HTTP/2.0" 200 92057 "https://prod.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 126 0.194 [production-fe-80] [] 10.10.1.33:8080 92094 0.194 200 3cc547ab3eb712ccb4cd8aea22af1f6a
+10.10.1.4 - - [21/Dec/2026:08:12:11 +0000] "GET /api/version HTTP/2.0" 200 78 "https://prod.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 28 0.002 [production-be-5000] [] 10.10.1.48:5000 78 0.001 200 76e3926ac92ebcbd470b19bf4f206fcb
+10.10.1.4 - - [21/Dec/2026:08:12:11 +0000] "GET /favicon.svg HTTP/2.0" 200 329 "https://prod.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 99 0.001 [production-fe-80] [] 10.10.1.33:8080 329 0.001 200 36b3a286d3e41553bcfaf18db591eda4
+10.10.1.4 - - [21/Dec/2026:08:12:11 +0000] "GET /api/products?page=1&size=12 HTTP/2.0" 200 2592 "https://prod.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 65 0.006 [production-be-5000] [] 10.10.1.19:5000 2604 0.006 200 b15b8b0424d1d33a439f34636302e50c
+10.10.1.5 - - [21/Dec/2026:08:12:22 +0000] "GET / HTTP/1.1" 200 561 "-" "RecordedFuture Global Inventory Crawler" 197 0.003 [dev-fe-80] [] 10.10.1.30:8080 561 0.003 200 812e44586c7bd4a402ce8a5f33b2882a
+10.10.1.5 - - [21/Dec/2026:08:12:24 +0000] "GET / HTTP/1.1" 200 561 "-" "RecordedFuture Global Inventory Crawler" 198 0.002 [production-fe-80] [] 10.10.1.49:8080 561 0.002 200 2b4bf0e38a642ce5dc6582f4d2c96bfc
+10.10.1.4 - - [21/Dec/2026:08:12:28 +0000] "GET /healthz HTTP/1.1" 308 164 "-" "curl/8.23.0" 96 0.000 [dev-fe-80] [] - - - - 3c966b39c05c0ce842586e27f2b6c614
+10.10.1.5 - - [21/Dec/2026:08:12:28 +0000] "GET /healthz HTTP/1.1" 308 164 "-" "curl/8.23.0" 97 0.000 [production-fe-80] [] - - - - 47fe2d0fbfb58733b6e95f1c72e7ed51
+10.10.1.5 - - [21/Dec/2026:08:12:29 +0000] "GET /healthz HTTP/1.1" 200 3 "-" "Python-urllib/3.12" 136 0.000 [dev-fe-80] [] 10.10.1.30:8080 3 0.001 200 949fcbd3b0906346fdc2c3b6e634e172
+10.10.1.5 - - [21/Dec/2026:08:12:29 +0000] "GET /api/version HTTP/1.1" 200 78 "-" "Python-urllib/3.12" 140 0.002 [dev-be-5000] [] 10.10.1.27:5000 78 0.002 200 eb310a415c407495d72a02db466d874b
+10.10.1.5 - - [21/Dec/2026:08:12:29 +0000] "GET /api/products HTTP/1.1" 200 2644 "-" "Python-urllib/3.12" 141 0.004 [dev-be-5000] [] 10.10.1.27:5000 2644 0.004 200 0e17531f8a2121a83a3c396183c91a9f
+10.10.1.5 - - [21/Dec/2026:08:12:30 +0000] "GET /healthz HTTP/1.1" 200 3 "-" "Python-urllib/3.12" 137 0.001 [production-fe-80] [] 10.10.1.33:8080 3 0.001 200 69e90f285d17d48eb4646bf346b517a1
+10.10.1.4 - - [21/Dec/2026:08:12:30 +0000] "GET /api/version HTTP/1.1" 200 78 "-" "Python-urllib/3.12" 141 0.001 [production-be-5000] [] 10.10.1.19:5000 78 0.001 200 0ea1405da7ad7eb070430ca1a89df673
+10.10.1.5 - - [21/Dec/2026:08:12:30 +0000] "GET /api/products HTTP/1.1" 200 2604 "-" "Python-urllib/3.12" 142 0.003 [production-be-5000] [] 10.10.1.48:5000 2604 0.003 200 1a182fbe7fcdf216a02a763444bdc630
+10.10.1.5 - - [21/Dec/2026:08:12:44 +0000] "GET / HTTP/2.0" 200 561 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 509 0.001 [dev-fe-80] [] 10.10.1.30:8080 561 0.001 200 e680b8edba0c42f5de22f40c8c5d23fd
+10.10.1.5 - - [21/Dec/2026:08:12:44 +0000] "GET /assets/index-dYQLJI69.css HTTP/2.0" 200 5413 "https://dev.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 65 0.003 [dev-fe-80] [] 10.10.1.30:8080 5426 0.004 200 0a3c3f46e23720d189109178550bfb10
+10.10.1.5 - - [21/Dec/2026:08:12:44 +0000] "GET /assets/index-Dek_qxdT.js HTTP/2.0" 200 92057 "https://dev.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 126 0.014 [dev-fe-80] [] 10.10.1.30:8080 92094 0.015 200 541dab5ac8f564191b345af1eea67def
+10.10.1.5 - - [21/Dec/2026:08:12:45 +0000] "GET /favicon.svg HTTP/2.0" 200 329 "https://dev.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 99 0.001 [dev-fe-80] [] 10.10.1.30:8080 329 0.001 200 ff5ecc9b97b08fba4bf3395e981f98c7
+10.10.1.5 - - [21/Dec/2026:08:12:45 +0000] "GET /api/version HTTP/2.0" 200 78 "https://dev.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 28 0.003 [dev-be-5000] [] 10.10.1.27:5000 78 0.003 200 4635247f52b3291491e9e8401c1127b4
+10.10.1.5 - - [21/Dec/2026:08:12:45 +0000] "GET /api/products?page=1&size=12 HTTP/2.0" 200 2632 "https://dev.4.144.28.105.sslip.io/" "Mozilla/5.0 (iPhone; CPU iPhone OS 26_3_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1" 65 0.004 [dev-be-5000] [] 10.10.1.27:5000 2644 0.004 200 9f49ff2f86c20c48bb84d3c746a360b4

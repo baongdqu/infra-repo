@@ -1,0 +1,29 @@
+﻿Destroy verification - AKS Keyboard Shop (rg-devsecops-aks)
+All timestamps local Asia/Saigon (+07). No subscription IDs, keys or tokens are stored here.
+
+===== Timeline =====
+15:14:54  terraform destroy background attempt started; log stalled at refresh (argocd state) after session/temp resumption lost the process.
+15:18:32  az group delete -n rg-devsecops-aks --yes --no-wait (exit 0); RG provisioningState=Deleting.
+15:22:55  az aks list -> 0 clusters (AKS cluster already deleted).
+15:25:48  az group show -n rg-devsecops-aks -> exit 3 (ResourceGroupNotFound).
+15:25:51  az group list -> NetworkWatcherRG, rg-devsecops-tfstate.
+
+===== Post-destroy verification (captured 2026-12-21 15:26:13 +07:00) =====
+az aks list count = 0
+az vm list count = 0
+az network public-ip list count = 0
+az network lb list count = 0
+az network vnet list count = 0
+az network nsg list count = 0
+az disk list count = 0
+az group list names = NetworkWatcherRG, rg-devsecops-tfstate
+az resource list entries in destroyed AKS/node resource groups = 0
+remaining resources elsewhere (for transparency, retained state backend) = 2
+  NetworkWatcherRG / Microsoft.Network/networkWatchers [NetworkWatcher_eastasia]
+  rg-devsecops-tfstate / Microsoft.Storage/storageAccounts [stdevsecopsd612d7e3]
+retained Terraform state storage account = stdevsecopsd612d7e3, location=eastasia, state=Succeeded
+
+===== Result =====
+PASS: AKS cluster, node resource group, VNet/subnet/NSG, public IP, load balancer and managed disks created for this lab are absent.
+Retained intentionally: rg-devsecops-tfstate (remote Terraform state backend).
+Note: because cleanup used az group delete, the remote Terraform state was not rewritten by Terraform destroy; see README caveat 10.
