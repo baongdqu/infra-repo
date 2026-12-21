@@ -1,0 +1,60 @@
+POST-DEPLOY CI CLEANUP — 2026-12-21 (recorded after AKS teardown; no Azure resources recreated)
+==============================================================================================
+Scope: repository/CI hygiene only. No Azure resource, AKS cluster or workload was recreated,
+and the final image tags below were not deployed anywhere.
+
+State at evidence capture (01-07):
+- app-repo main: 8eb9b18
+- temporary workflow .github/workflows/diag-ghcr.yml existed
+- visibility step PATCHed /user/packages/container/fe and .../be (wrong package path);
+  the actual GHCR package paths are app-repo/fe and app-repo/be.
+
+Changes verified:
+1. app-repo 6b0aecb — fix(ci): target actual GHCR package path and remove temporary diagnostic
+   - deleted .github/workflows/diag-ghcr.yml
+   - corrected package API path to app-repo%2F<service>
+   - YAML parsed successfully for all app-repo workflows; git diff --check clean
+   - CI run 50761203901: completed/success (all jobs), but downloaded steps log contained:
+       ##[warning]Could not set GHCR package app-repo/fe public automatically; ...
+       ##[warning]Could not set GHCR package app-repo/be public automatically; ...
+     The repository-scoped token/PAT available to CI could not change package visibility.
+2. app-repo d545f34 — ci: remove unreliable GHCR visibility mutation from build
+   - removed the PATCH step and its warning; left a workflow comment that GHCR package
+     visibility is a package setting to verify/configure before anonymous pulls.
+   - CI run 50762396462: completed/success; no GHCR warning. Only remaining log warnings
+     were GitHub's Node.js 20 deprecation notices for actions/setup-go@v5.
+3. app-repo 724aa9d — ci: upgrade setup-go to v7.1.0 pinned commit
+   - actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+   - CI run 50763310786: completed/success, created 2026-12-21T08:47:17Z
+     Jobs (all success): Secret Scan (Gitleaks); Lint, Unit Tests & Coverage Gate;
+     Dockerfile & Config Scan (Trivy); SAST & Quality Gate (SonarQube Cloud);
+     Build & Scan (be); Build & Scan (fe); Update Dev Overlay in Infra Repo.
+   - Log check: GitHub Actions logs archive extracted to 87 .txt files (213563 compressed bytes).
+     Zero matches for ##[warning], ##[error], "Node.js 20 is deprecated",
+     "Could not set GHCR", or the removed diagnostic workflow.
+   - Toolchain observed in log: go version go1.26.0 linux/amd64; go vet ./... and
+     go test -covermode=atomic -coverprofile=coverage.out ./... ran in the successful job.
+   - Anonymous image availability rechecked after push:
+       docker manifest inspect ghcr.io/baongdqu/app-repo/fe:sha-724aa9d  -> exit 0
+       docker manifest inspect ghcr.io/baongdqu/app-repo/be:sha-724aa9d  -> exit 0
+   - CI automation pushed only image-tag bumps to infra-repo:
+       e81c1e7 chore(dev): bump image tag to sha-6b0aecb
+       ee688ad chore(dev): bump image tag to sha-d545f34
+       6e07c9d chore(dev): bump image tag to sha-724aa9d
+     No ArgoCD sync or rollout occurred because the cluster was already deleted.
+
+Local checks for infra-repo documentation/monitoring test alignment:
+- YAML parsing of edited workflow/chart files: OK
+- terraform fmt -check -recursive infra-repo/terraform (v1.14.9 local binary): exit 0
+- python -m pytest infra-repo/monitoring/tests infra-repo/aiops-bot/tests
+  infra-repo/terraform/tests -q: 27 passed, 5 skipped.
+  The 5 skipped are async AIOps tests because pytest-asyncio is not installed in the
+  local interpreter; no test failed. Monitoring checks now assert the real deployed design:
+  servicemonitor-be.yaml / be-servicemonitor, Go backend /metrics, Alertmanager receiver "null"
+  with no AIOps webhook route.
+
+Runtime truth remains as captured earlier:
+- Actually deployed images: dev sha-8eb9b18, production sha-7b0bcb2.
+- AKS was destroyed and verified gone before these CI-only follow-ups.
+- ArgoCD version caveats, benign cert-manager webhook drift, and the stale Terraform remote
+  state were not changed or re-tested at runtime after teardown.

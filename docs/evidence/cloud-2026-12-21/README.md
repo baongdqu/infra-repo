@@ -2,6 +2,8 @@
 
 Thời gian ghi nhận theo giờ Việt Nam (+07). Cụm AKS được tạo khoảng 14:28–14:29, giới hạn tuyệt đối 1 giờ khoảng 15:28–15:33; việc hủy bắt đầu lúc **15:18:32** (UTC 08:18:32) bằng `az group delete -n rg-devsecops-aks --yes --no-wait` và được kiểm chứng sạch trong [`07-destroy-verification.txt`](07-destroy-verification.txt).
 
+> Các tệp `01`–`07` là bản chụp trạng thái tại thời điểm triển khai (15:12–15:14 +07) và lúc xác minh destroy (15:26–15:27 +07). [`08-post-deploy-ci-cleanup.txt`](08-post-deploy-ci-cleanup.txt) ghi nhận bổ sung việc dọn CI sau đó; không có tài nguyên Azure nào được tạo lại và không có lần triển khai runtime thứ hai.
+
 ## 🗂️ Danh mục tệp
 
 | Tệp | Nội dung kiểm chứng |
@@ -13,6 +15,7 @@ Thời gian ghi nhận theo giờ Việt Nam (+07). Cụm AKS được tạo kho
 | [`05-ci-cd-gitops.txt`](05-ci-cd-gitops.txt) | Commit app-repo/infra-repo, lịch sử workflow (các lần fail do gate bảo mật/coverage và các lần success cuối), GHCR manifest public (`docker manifest inspect` exit 0). |
 | [`06-sealed-secrets-and-migrations.txt`](06-sealed-secrets-and-migrations.txt) | Controller sealed-secrets `1/1 Running` (0.40.0), CRD `sealedsecrets.bitnami.com`; không có SealedSecret nào; migration Job dev/prod `1/1`, pod `Completed`, event `Job completed`, log `no change`. |
 | [`07-destroy-verification.txt`](07-destroy-verification.txt) | Lệnh hủy, mốc thời gian, trạng thái tài nguyên Azure sau hủy và danh sách các thành phần còn lại (backend remote state được giữ lại). |
+| [`08-post-deploy-ci-cleanup.txt`](08-post-deploy-ci-cleanup.txt) | Dọn workflow chẩn đoán tạm và cảnh báo visibility GHCR, nâng `setup-go` v7.1.0; run CI cuối `50763310786` xanh, không warning/error; kiểm tra lại ảnh GHCR mới và cập nhật overlay dev (chỉ repository, không deploy lại). |
 
 ## ✅ Kết quả chính
 
@@ -30,10 +33,11 @@ Thời gian ghi nhận theo giờ Việt Nam (+07). Cụm AKS được tạo kho
 4. **`cert-manager` OutOfSync:** chỉ `ValidatingWebhookConfiguration/cert-manager-webhook` (do `caBundle` được API server/cert-manager inject), hành vi benign; operation đã thành công, các tài nguyên khác Synced.
 5. **`kube-prometheus-stack`:** bảng ArgoCD hiển thị `Synced/Healthy` nhưng operation cuối có `ComparisonError` do schema `.status.terminatingReplicas` của K8s 1.36 chưa có trong ArgoCD v2.13.2 (retry 5 lần). Không nâng ArgoCD trong khung 1 giờ; đã xác minh trực tiếp toàn bộ pod monitoring Running và metric/Alertmanager thực tế hoạt động.
 6. **Migration log:** `kubectl logs job/db-migrate` chỉ in `no change`, không có log chi tiết; trạng thái hoàn tất được chứng minh bằng Job `succeeded=1/1`, pod `Completed`, event `Job completed` và dữ liệu `/api/products` đọc được sau đó.
-7. **CI/GHCR:** các run trước thất bại do gate coverage/SARIF/Trivy runtime; đã sửa và 2 run gần cuối thành công (`50752244115`, `50753761798`) cùng run chẩn đoán visibility (`50753764117`). Workflow chẩn đoán tạm `.github/workflows/diag-ghcr.yml` vẫn còn trong `app-repo`; cảnh báo visibility dùng endpoint sai tên package (`fe/be` thay vì `app-repo/fe`, `app-repo/be`) nên chỉ là warning; 4 manifest ảnh đã được chứng minh public.
+7. **CI/GHCR:** các run trước thất bại do gate coverage/SARIF/Trivy runtime; đã sửa và các run thành công (`50752244115`, `50753761798`) cùng run chẩn đoán visibility (`50753764117`). Tại lúc chụp, workflow chẩn đoán tạm `.github/workflows/diag-ghcr.yml` còn trong `app-repo` và bước visibility gọi endpoint sai tên package (`fe/be` thay vì `app-repo/fe`, `app-repo/be`). **Hậu xử lý:** đã xóa workflow tạm, sửa endpoint rồi bỏ hẳn bước PATCH vì token không đủ quyền, nâng `setup-go` và đạt run CI cuối sạch cảnh báo — xem mục 11 và [`08-post-deploy-ci-cleanup.txt`](08-post-deploy-ci-cleanup.txt).
 8. **Client HTTPS:** `curl.exe` Schannel trên máy local lỗi `SEC_E_NO_CREDENTIALS` trước khi bắt tay TLS (lỗi phía client, không phải server). Kiểm chứng HTTPS dùng Python 3.12.14 `ssl.create_default_context()` với CA store mặc định, `CERT_REQUIRED`, kiểm tra hostname; không dùng `-k`.
 9. **Region:** thực tế `eastasia` thay vì `southeastasia` trong tài liệu cũ do chính sách/subscription; đã cấu hình mặc định `eastasia`.
 10. **Hủy khẩn và Terraform state:** lần chạy `terraform destroy` nền lúc 15:14:54 bị mất cùng tiến trình/phiên nối lại và đổi thư mục TEMP, log dừng ở bước refresh. Để không vượt giới hạn 1 giờ, lúc 15:18:32 đã dùng `az group delete -n rg-devsecops-aks --yes --no-wait`. Xem `07-destroy-verification.txt` cho kết quả xác minh và trạng thái remote state/backend. Resource group `rg-devsecops-tfstate` và storage account remote state được giữ lại theo thiết kế phục vụ lần chạy sau (chi phí nhỏ).
+11. **Hậu xử lý CI (không thuộc cụm đã hủy):** `6b0aecb` xóa `diag-ghcr.yml` và sửa đường dẫn package; run `50761203901` vẫn cảnh báo khi PATCH `app-repo/fe` và `app-repo/be` vì token workflow không đổi được visibility. `d545f34` bỏ bước PATCH và ghi quy trình kiểm tra/cấu hình public thủ công; `724aa9d` nâng `actions/setup-go` lên `v7.1.0` (pin SHA) để hết cảnh báo Node 20 deprecated. Run cuối `50763310786` thành công cả 7 job; ảnh `sha-724aa9d` của `fe`/`be` vẫn public (`docker manifest inspect` exit 0). CI tự cập nhật tag dev overlay (`6e07c9d`) nhưng **không deploy lại** vì AKS đã bị xóa. Các ảnh đã triển khai thật vẫn là `sha-8eb9b18`/`sha-7b0bcb2`.
 
 ## 🕒 Mốc thời gian
 
@@ -49,6 +53,7 @@ Thời gian ghi nhận theo giờ Việt Nam (+07). Cụm AKS được tạo kho
 | 15:22:55 | `az aks list` trả 0 cụm: AKS đã bị xóa (trước giới hạn 1 giờ). |
 | 15:25:48 | `az group show -n rg-devsecops-aks` trả ResourceGroupNotFound: RG và tài nguyên mạng/đĩa đã bị xóa. |
 | 15:26:13–15:27:11 | Xác minh lần cuối: `az aks/vm/public-ip/lb/vnet/nsg/disk list` đều rỗng; ghi `07-destroy-verification.txt`. |
+| 15:33–15:50 | Hậu xử lý CI trên GitHub (không tạo lại Azure): xóa workflow tạm, sửa rồi bỏ bước visibility, nâng `setup-go`; run cuối `50763310786` xanh, không warning/error; ghi `08-post-deploy-ci-cleanup.txt`. |
 
 ## 🧹 Kết quả destroy (xác minh 15:26–15:27 +07)
 
