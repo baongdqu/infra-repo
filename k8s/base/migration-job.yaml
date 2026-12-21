@@ -11,6 +11,10 @@ metadata:
 spec:
   backoffLimit: 30
   activeDeadlineSeconds: 900
+  selector:
+    matchLabels:
+      app: db-migrate
+      tier: migration
   template:
     metadata:
       labels:
