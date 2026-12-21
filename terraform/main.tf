@@ -19,8 +19,8 @@ resource "helm_release" "argocd" {
       }
       controller = {
         resources = {
-          requests = { cpu = "100m", memory = "256Mi" }
-          limits   = { cpu = "500m", memory = "512Mi" }
+          requests = { cpu = "250m", memory = "512Mi" }
+          limits   = { cpu = "1000m", memory = "1Gi" }
         }
       }
       server = {
