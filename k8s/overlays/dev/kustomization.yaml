@@ -15,9 +15,9 @@ labels:
 
 images:
   - name: ghcr.io/baongdqu/app-repo/fe
-    newTag: sha-6b0aecb
+    newTag: sha-d545f34
   - name: ghcr.io/baongdqu/app-repo/be
-    newTag: sha-6b0aecb
+    newTag: sha-d545f34
 
 patches:
   - target:
