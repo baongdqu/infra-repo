@@ -15,10 +15,10 @@ labels:
     includeSelectors: false
 
 images:
-  - name: ghcr.io/baongdqu/app-repo/frontend
-    newTag: v1.0.0
-  - name: ghcr.io/baongdqu/app-repo/backend
-    newTag: v1.0.0
+  - name: ghcr.io/baongdqu/app-repo/fe
+    newTag: sha-initial
+  - name: ghcr.io/baongdqu/app-repo/be
+    newTag: sha-initial
 
 patches:
   - path: patch-resources-replicas.yaml
@@ -26,7 +26,7 @@ patches:
       group: apps
       version: v1
       kind: StatefulSet
-      name: postgres
+      name: mysql
     patch: |-
       - op: replace
         path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
@@ -42,7 +42,7 @@ patches:
         value: letsencrypt-prod
       - op: replace
         path: /spec/rules/0/host
-        value: prod.REPLACE_LB_IP.nip.io
+        value: prod.REPLACE_LB_IP.sslip.io
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: prod.REPLACE_LB_IP.nip.io
+        value: prod.REPLACE_LB_IP.sslip.io

@@ -5,6 +5,8 @@ metadata:
   labels:
     app: redis
     tier: cache
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   selector:
     app: redis
@@ -20,6 +22,8 @@ metadata:
   labels:
     app: redis
     tier: cache
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   replicas: 1
   selector:
@@ -33,7 +37,7 @@ spec:
     spec:
       containers:
         - name: redis
-          image: redis:7-alpine
+          image: redis:7.4-alpine
           args:
             - redis-server
             - --maxmemory

@@ -1,26 +1,33 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-backend-to-postgres
+  name: allow-be-and-migrate-to-mysql
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   podSelector:
     matchLabels:
-      app: postgres
+      app: mysql
   policyTypes:
     - Ingress
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              app: backend
+              app: be
+        - podSelector:
+            matchLabels:
+              app: db-migrate
       ports:
         - protocol: TCP
-          port: 5432
+          port: 3306
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-backend-to-redis
+  name: allow-be-to-redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   podSelector:
     matchLabels:
@@ -31,7 +38,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app: backend
+              app: be
       ports:
         - protocol: TCP
           port: 6379

@@ -60,18 +60,10 @@ alertmanager:
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 15m
-      receiver: "aiops-bot-webhook"
-      routes:
-        - matchers:
-            - alertname =~ "Watchdog|InfoInhibitor"
-          receiver: "null"
+      # AIOps Bot is intentionally not deployed in this run; keep alerts in Prometheus UI.
+      receiver: "null"
     receivers:
       - name: "null"
-      - name: "aiops-bot-webhook"
-        webhook_configs:
-          - url: "http://aiops-bot.aiops.svc.cluster.local:8000/webhook"
-            send_resolved: false
-            max_alerts: 10
 
 grafana:
   enabled: true

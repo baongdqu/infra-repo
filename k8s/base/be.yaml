@@ -1,29 +1,32 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend
+  name: be
   labels:
-    app: backend
+    app: be
     tier: backend
   annotations:
+    argocd.argoproj.io/sync-wave: "1"
     prometheus.io/scrape: "true"
     prometheus.io/path: "/metrics"
     prometheus.io/port: "5000"
 spec:
   selector:
-    app: backend
+    app: be
   ports:
     - name: http
       port: 5000
-      targetPort: 5000
+      targetPort: http
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend
+  name: be
   labels:
-    app: backend
+    app: be
     tier: backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: 1
   strategy:
@@ -33,23 +36,30 @@ spec:
       maxSurge: 1
   selector:
     matchLabels:
-      app: backend
+      app: be
   template:
     metadata:
       labels:
-        app: backend
+        app: be
         tier: backend
     spec:
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-        - name: backend
-          image: ghcr.io/baongdqu/app-repo/backend:sha-initial
+        - name: be
+          image: ghcr.io/baongdqu/app-repo/be:sha-initial
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 5000
               name: http
@@ -61,21 +71,21 @@ spec:
           readinessProbe:
             httpGet:
               path: /ready
-              port: 5000
-            initialDelaySeconds: 10
+              port: http
+            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /health
-              port: 5000
-            initialDelaySeconds: 20
+              port: http
+            initialDelaySeconds: 15
             periodSeconds: 15
             timeoutSeconds: 3
           resources:
             requests:
               cpu: 100m
-              memory: 192Mi
+              memory: 128Mi
             limits:
               cpu: 300m
               memory: 384Mi

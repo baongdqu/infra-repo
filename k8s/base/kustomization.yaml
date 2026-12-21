@@ -3,15 +3,27 @@ kind: Kustomization
 
 resources:
   - configmap.yaml
-  - postgres.yaml
+  - mysql.yaml
   - redis.yaml
-  - backend.yaml
-  - frontend.yaml
+  - be.yaml
+  - fe.yaml
+  - migration-job.yaml
   - ingress.yaml
   - networkpolicy.yaml
 
 images:
-  - name: ghcr.io/baongdqu/app-repo/frontend
+  - name: ghcr.io/baongdqu/app-repo/fe
     newTag: sha-initial
-  - name: ghcr.io/baongdqu/app-repo/backend
+  - name: ghcr.io/baongdqu/app-repo/be
     newTag: sha-initial
+
+configMapGenerator:
+  - name: db-migrations
+    files:
+      - migrations/000001_init.up.sql
+      - migrations/000001_init.down.sql
+      - migrations/000002_seed.up.sql
+      - migrations/000002_seed.down.sql
+
+generatorOptions:
+  disableNameSuffixHash: true

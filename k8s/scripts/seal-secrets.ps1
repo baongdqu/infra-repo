@@ -55,28 +55,31 @@ function New-SealedSecrets {
     $envs = @(
         @{
             Namespace = "dev"
-            User      = $vars["DEV_POSTGRES_USER"]
-            Pass      = $vars["DEV_POSTGRES_PASSWORD"]
-            Db        = $vars["DEV_POSTGRES_DB"]
+            User      = $vars["DEV_MYSQL_USER"]
+            Pass      = $vars["DEV_MYSQL_PASSWORD"]
+            RootPass  = $vars["DEV_MYSQL_ROOT_PASSWORD"]
+            Db        = $vars["DEV_MYSQL_DATABASE"]
             OutFile   = Join-Path $RepoRoot "k8s\overlays\dev\sealed-secret.yaml"
         },
         @{
             Namespace = "production"
-            User      = $vars["PROD_POSTGRES_USER"]
-            Pass      = $vars["PROD_POSTGRES_PASSWORD"]
-            Db        = $vars["PROD_POSTGRES_DB"]
+            User      = $vars["PROD_MYSQL_USER"]
+            Pass      = $vars["PROD_MYSQL_PASSWORD"]
+            RootPass  = $vars["PROD_MYSQL_ROOT_PASSWORD"]
+            Db        = $vars["PROD_MYSQL_DATABASE"]
             OutFile   = Join-Path $RepoRoot "k8s\overlays\production\sealed-secret.yaml"
         }
     )
 
     foreach ($e in $envs) {
-        $dbUrl = "postgresql://$($e.User):$($e.Pass)@postgres:5432/$($e.Db)"
+        $dbUrl = "$($e.User):$($e.Pass)@tcp(mysql:3306)/$($e.Db)?parseTime=true"
         Write-Host "[+] Dang ma hoa app-secrets cho namespace '$($e.Namespace)' -> $($e.OutFile) ..."
         kubectl create secret generic app-secrets `
             --namespace $e.Namespace `
-            --from-literal=POSTGRES_USER="$($e.User)" `
-            --from-literal=POSTGRES_PASSWORD="$($e.Pass)" `
-            --from-literal=POSTGRES_DB="$($e.Db)" `
+            --from-literal=MYSQL_ROOT_PASSWORD="$($e.RootPass)" `
+            --from-literal=MYSQL_DATABASE="$($e.Db)" `
+            --from-literal=MYSQL_USER="$($e.User)" `
+            --from-literal=MYSQL_PASSWORD="$($e.Pass)" `
             --from-literal=DATABASE_URL="$dbUrl" `
             --dry-run=client -o yaml |
         kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml |

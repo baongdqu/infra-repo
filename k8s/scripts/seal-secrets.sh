@@ -45,20 +45,21 @@ seal_all() {
   # shellcheck disable=SC1090
   source "${ENV_FILE}"
 
-  seal_env "dev" "${DEV_POSTGRES_USER}" "${DEV_POSTGRES_PASSWORD}" "${DEV_POSTGRES_DB}" "${REPO_ROOT}/k8s/overlays/dev/sealed-secret.yaml"
-  seal_env "production" "${PROD_POSTGRES_USER}" "${PROD_POSTGRES_PASSWORD}" "${PROD_POSTGRES_DB}" "${REPO_ROOT}/k8s/overlays/production/sealed-secret.yaml"
+  seal_env "dev" "${DEV_MYSQL_USER}" "${DEV_MYSQL_PASSWORD}" "${DEV_MYSQL_DATABASE}" "${DEV_MYSQL_ROOT_PASSWORD}" "${REPO_ROOT}/k8s/overlays/dev/sealed-secret.yaml"
+  seal_env "production" "${PROD_MYSQL_USER}" "${PROD_MYSQL_PASSWORD}" "${PROD_MYSQL_DATABASE}" "${PROD_MYSQL_ROOT_PASSWORD}" "${REPO_ROOT}/k8s/overlays/production/sealed-secret.yaml"
   echo "[OK] Hoan tat! Nho bo comment '- sealed-secret.yaml' trong kustomization.yaml cua dev va production."
 }
 
 seal_env() {
-  local ns="$1" user="$2" pass="$3" db="$4" out="$5"
-  local url="postgresql://${user}:${pass}@postgres:5432/${db}"
+  local ns="$1" user="$2" pass="$3" db="$4" rootpass="$5" out="$6"
+  local url="${user}:${pass}@tcp(mysql:3306)/${db}?parseTime=true"
   echo "[+] Ma hoa app-secrets cho namespace '${ns}' -> ${out} ..."
   kubectl create secret generic app-secrets \
     --namespace "${ns}" \
-    --from-literal=POSTGRES_USER="${user}" \
-    --from-literal=POSTGRES_PASSWORD="${pass}" \
-    --from-literal=POSTGRES_DB="${db}" \
+    --from-literal=MYSQL_ROOT_PASSWORD="${rootpass}" \
+    --from-literal=MYSQL_DATABASE="${db}" \
+    --from-literal=MYSQL_USER="${user}" \
+    --from-literal=MYSQL_PASSWORD="${pass}" \
     --from-literal=DATABASE_URL="${url}" \
     --dry-run=client -o yaml | \
   kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml > "${out}"

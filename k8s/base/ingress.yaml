@@ -3,7 +3,8 @@ kind: Ingress
 metadata:
   name: app-ingress
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-staging
+    argocd.argoproj.io/sync-wave: "2"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
@@ -19,13 +20,13 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: backend
+                name: be
                 port:
                   number: 5000
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: frontend
+                name: fe
                 port:
-                  number: 3000
+                  number: 80
