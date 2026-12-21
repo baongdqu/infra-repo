@@ -28,7 +28,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/rules/0/host
-        value: dev.REPLACE_LB_IP.sslip.io
+        value: dev.4.144.28.105.sslip.io
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: dev.REPLACE_LB_IP.sslip.io
+        value: dev.4.144.28.105.sslip.io

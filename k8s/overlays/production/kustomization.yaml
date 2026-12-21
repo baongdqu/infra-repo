@@ -16,9 +16,9 @@ labels:
 
 images:
   - name: ghcr.io/baongdqu/app-repo/fe
-    newTag: sha-initial
+    newTag: sha-7b0bcb2
   - name: ghcr.io/baongdqu/app-repo/be
-    newTag: sha-initial
+    newTag: sha-7b0bcb2
 
 patches:
   - path: patch-resources-replicas.yaml
@@ -42,7 +42,7 @@ patches:
         value: letsencrypt-prod
       - op: replace
         path: /spec/rules/0/host
-        value: prod.REPLACE_LB_IP.sslip.io
+        value: prod.4.144.28.105.sslip.io
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: prod.REPLACE_LB_IP.sslip.io
+        value: prod.4.144.28.105.sslip.io
