@@ -7,6 +7,7 @@ resource "azurerm_kubernetes_cluster" "main" {
   sku_tier                          = "Free"
   role_based_access_control_enabled = true
   local_account_disabled            = false
+  oidc_issuer_enabled               = true
   tags                              = var.tags
 
   default_node_pool {
