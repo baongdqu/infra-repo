@@ -41,18 +41,17 @@ infra-repo/
 │       ├── bootstrap.*                    # Tự động hóa Terraform Apply + ArgoCD Sync
 │       └── destroy.*                      # Hủy hạ tầng an toàn, giữ nguyên Terraform State S3
 ├── argocd/                                # ArgoCD GitOps (Mô hình App-of-Apps)
-│   ├── root-app.yaml                      # Application gốc điều phối toàn bộ 8 ứng dụng/add-ons
-│   └── apps/                              # Danh sách 8 ArgoCD Application CR
+│   ├── root-app.yaml                      # Application gốc điều phối 7 ứng dụng/add-ons đang bật
+│   └── apps/                              # Danh sách 7 ArgoCD Application CR
 │       ├── 01-ingress-nginx.yaml          # NGINX Ingress Controller
 │       ├── 02-cert-manager.yaml           # cert-manager v1.16+
 │       ├── 03-sealed-secrets.yaml         # Bitnami Sealed Secrets Controller
 │       ├── 04-cert-manager-issuers.yaml   # ClusterIssuer Let's Encrypt (Staging / Prod)
 │       ├── 05-app-dev.yaml                # Môi trường Dev (Auto-Sync, Self-Healing)
 │       ├── 06-app-production.yaml         # Môi trường Production (Manual Sync / Tag release)
-│       ├── 07-monitoring.yaml             # Prometheus + Grafana + Loki SingleBinary
-│       └── 08-aiops-bot.yaml              # AIOps RCA Bot Service
+│       └── 07-monitoring.yaml             # Prometheus + Grafana + Loki SingleBinary
 ├── k8s/                                   # Kubernetes Manifests (Kustomize Multi-Env)
-│   ├── base/                              # Backend, Frontend, Postgres, Redis, Ingress, NetworkPolicy
+│   ├── base/                              # Backend Go, Frontend React, MySQL, Redis, Ingress, NetworkPolicy
 │   ├── overlays/
 │   │   ├── dev/                           # Overlay môi trường Development
 │   │   └── production/                    # Overlay Production (HPA, patch replicas, resources)
@@ -67,11 +66,11 @@ infra-repo/
 │   ├── loki-singlebinary-values.yaml      # Grafana Loki SingleBinary values
 │   ├── promtail-values.yaml               # Promtail log collector values
 │   ├── alert-rules.yaml                   # 5 PrometheusAlert Rules (CrashLoop, OOM, Latency, ...)
-│   ├── servicemonitor-backend.yaml        # ServiceMonitor scrape metrics backend NestJS (/metrics)
+│   ├── servicemonitor-backend.yaml        # ServiceMonitor scrape metrics backend Go (/metrics)
 │   └── grafana-dashboards/                # Dashboard JSON (App Metrics & Loki Logs)
 └── aiops-bot/                             # Dịch vụ AIOps Phân Tích Nguyên Nhân Gốc Rễ (RCA)
     ├── app/                               # FastAPI app, Cooldown Cache, Gemini 2.5 Flash, Log Query
-    ├── k8s/                               # Deployment, RBAC (read-only), Service, SealedSecret
+    ├── k8s/                               # Mã manifest tham chiếu (chưa bật trong lần deploy thật)
     ├── scripts/send_mock_alert.py         # Kịch bản giả lập webhook Alertmanager thử nghiệm local
     ├── tests/                             # Pytest suite cho AIOps bot logic
     ├── Dockerfile & docker-compose.yml
@@ -87,7 +86,7 @@ infra-repo/
 2. **Thứ tự Bootstrap Khép Kín (ADR 0003):**
    - **Bước 1:** `terraform apply` khởi tạo VNet, Subnet, NSG, cụm AKS (2× `Standard_D2s_v3`) và Helm Release ArgoCD.
    - **Bước 2:** Lấy credentials Kubernetes (`az aks get-credentials`).
-   - **Bước 3:** Khôi phục Master Key cho Bitnami Sealed Secrets trước khi ArgoCD đồng bộ ứng dụng.
+    - **Bước 3:** Nếu dùng SealedSecret, khôi phục Master Key cho Bitnami Sealed Secrets trước khi ArgoCD đồng bộ; lần chạy 2026-12-21 dùng Kubernetes Secret và chỉ cài controller/CRD.
    - **Bước 4:** Áp dụng `argocd/root-app.yaml` kích hoạt mô hình App-of-Apps.
 
 ---
@@ -99,8 +98,8 @@ infra-repo/
 # 1. Đăng nhập Azure CLI
 az login
 
-# 2. Kiểm tra vCPU quota và vị trí khả dụng cho Standard_D2s_v3 (mặc định: southeastasia)
-.\infra-repo\terraform\scripts\check-env.ps1 -Location southeastasia
+# 2. Kiểm tra vCPU quota và vị trí khả dụng cho Standard_D2s_v3 (mặc định: eastasia)
+.\infra-repo\terraform\scripts\check-env.ps1 -Location eastasia
 ```
 
 ### 3.2. Khởi tạo Storage Account lưu State (Chỉ chạy 1 lần duy nhất)
@@ -118,7 +117,7 @@ az login
 
 ## 🔄 4. Mô Hình GitOps App-of-Apps & Multi-Environment
 
-Hệ thống tự động kích hoạt 8 ứng dụng thành phần thông qua `argocd/root-app.yaml`:
+Hệ thống tự động kích hoạt 7 ứng dụng thành phần thông qua `argocd/root-app.yaml`:
 
 ```mermaid
 flowchart TD
@@ -130,11 +129,10 @@ flowchart TD
     ROOT --> APP5["5. App Dev (Auto-Sync)"]
     ROOT --> APP6["6. App Production (Manual/Tag)"]
     ROOT --> APP7["7. Observability Stack"]
-    ROOT --> APP8["8. AIOps Bot Service"]
 ```
 
 ### 4.1. Quy trình quản lý Bí mật (Sealed Secrets)
-Toàn bộ thông tin nhạy cảm (DB password, API Key, JWT secret) được mã hóa bằng `kubeseal` và lưu trữ dưới dạng `SealedSecret` trên Git public:
+Khi dùng quy trình này, thông tin nhạy cảm (DB password, API Key, JWT secret) được mã hóa bằng `kubeseal` và lưu trữ dưới dạng `SealedSecret` trên Git public. **Lưu ý:** lần triển khai thật 2026-12-21 chưa tạo SealedSecret nào; controller/CRD đã cài nhưng ứng dụng vẫn dùng Kubernetes Secret thường.
 
 ```powershell
 # Mã hóa file mẫu bí mật thành SealedSecret manifest
@@ -146,12 +144,12 @@ Toàn bộ thông tin nhạy cảm (DB password, API Key, JWT secret) được m
 ## 📊 5. Observability Stack & AIOps RCA Bot
 
 ### 5.1. Observability Stack
-- **Prometheus (`kube-prometheus-stack`):** Thu thập metrics từ Node, Kubernetes API, và Backend NestJS (`/metrics`).
+- **Prometheus (`kube-prometheus-stack`):** Thu thập metrics từ Node, Kubernetes API, và Backend Go (`/metrics`; 3 pod dev/prod đã scrape `up=1` trong lần chạy thật).
 - **Grafana Loki (`SingleBinary`):** Gom log từ Promtail với chi phí lưu trữ tối ưu cho 2 node `D2s_v3`.
 - **Grafana Dashboards:** Tích hợp 2 dashboard chính (`app-metrics-dashboard.json` và `loki-logs-dashboard.json`).
 
 ### 5.2. AIOps Root Cause Analysis Bot (Gemini 2.5 Flash)
-Dịch vụ tự động phân tích sự cố và đề xuất hướng khắc phục (RCA) trong vòng 15 giây:
+Mã nguồn bot và unit test nằm trong `aiops-bot/`, thiết kế để tự động phân tích sự cố và đề xuất hướng khắc phục (RCA). **Bot chưa được deploy và Alertmanager chưa nối webhook trong lần chạy thật 2026-12-21** (receiver đang là `"null"`); phần dưới mô tả kiến trúc dự kiến khi bật:
 
 1. **Alertmanager Webhook:** Bắn sự cố (`PodCrashLoopBackOff`, `PodOOMKilled`, `PodImagePullBackOff`...) tới AIOps Bot.
 2. **Cooldown Engine:** Lọc trùng lặp sự cố trong cửa sổ 15 phút (TTL Cache) để bảo vệ Quota AI.

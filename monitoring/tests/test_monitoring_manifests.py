@@ -34,13 +34,11 @@ def test_kube_prometheus_stack_values_constraints():
     am_cfg = data["alertmanager"]["config"]
     assert am_cfg["route"]["group_wait"] == "30s"
     assert am_cfg["route"]["repeat_interval"] == "15m"
-    receivers = am_cfg["receivers"]
-    aiops_receiver = next(r for r in receivers if r["name"] == "aiops-bot-webhook")
-    assert (
-        aiops_receiver["webhook_configs"][0]["url"]
-        == "http://aiops-bot.aiops.svc.cluster.local:8000/webhook"
-    )
-    assert aiops_receiver["webhook_configs"][0]["send_resolved"] is False
+    # AIOps is intentionally not deployed in this project run: alerts stay in
+    # Alertmanager/Prometheus and no webhook is sent to an absent Service.
+    assert am_cfg["route"]["receiver"] == "null"
+    assert [r["name"] for r in am_cfg["receivers"]] == ["null"]
+    assert all("webhook_configs" not in r for r in am_cfg["receivers"])
 
 
 def test_loki_singlebinary_values_constraints():
@@ -67,14 +65,18 @@ def test_promtail_values_constraints():
 
 
 def test_servicemonitor_matches_backend_contract():
-    sm = load_yaml("servicemonitor-backend.yaml")
+    sm = load_yaml("servicemonitor-be.yaml")
     assert sm["kind"] == "ServiceMonitor"
+    assert sm["metadata"]["name"] == "be-servicemonitor"
     assert sm["metadata"]["labels"]["release"] == "kube-prometheus-stack"
-    assert sm["spec"]["selector"]["matchLabels"]["app"] == "backend"
+    assert sm["metadata"]["labels"]["app"] == "be"
+    assert sm["spec"]["selector"]["matchLabels"]["app"] == "be"
     assert set(sm["spec"]["namespaceSelector"]["matchNames"]) == {"dev", "production"}
     endpoint = sm["spec"]["endpoints"][0]
     assert endpoint["port"] == "http"
     assert endpoint["path"] == "/metrics"
+    assert endpoint["interval"] == "15s"
+    assert endpoint["scrapeTimeout"] == "10s"
 
 
 def test_prometheus_alert_rules_cover_required_incidents():
@@ -158,18 +160,21 @@ def test_aiops_bot_dockerfile_is_non_root():
 def test_monitoring_kustomization_and_argocd_resources_coverage():
     kust = load_yaml("kustomization.yaml")
     assert kust["kind"] == "Kustomization"
-    assert "servicemonitor-backend.yaml" in kust["resources"]
+    assert "servicemonitor-be.yaml" in kust["resources"]
     assert "alert-rules.yaml" in kust["resources"]
     cm_names = [cm["name"] for cm in kust["configMapGenerator"]]
     assert "grafana-dashboard-app-metrics" in cm_names
     assert "grafana-dashboard-loki-logs" in cm_names
 
-    sm = load_yaml("servicemonitor-backend.yaml")
+    sm = load_yaml("servicemonitor-be.yaml")
     assert "app" in sm["spec"].get("targetLabels", [])
 
     prom_values = load_yaml("kube-prometheus-stack-values.yaml")
-    routes = prom_values["alertmanager"]["config"]["route"]["routes"]
-    assert any("InfoInhibitor" in m for r in routes for m in r.get("matchers", []))
+    am_route = prom_values["alertmanager"]["config"]["route"]
+    assert am_route["group_by"] == ["alertname", "namespace", "pod"]
+    # No custom child routes/webhooks while AIOps is not part of the deployment;
+    # Helm still generates its built-in inhibition routes in the cluster.
+    assert "routes" not in am_route
 
     mon_apps = load_all_yaml("argocd-apps/07-monitoring.yaml")
     assert any(
