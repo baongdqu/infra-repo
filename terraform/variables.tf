@@ -5,9 +5,9 @@ variable "project_name" {
 }
 
 variable "location" {
-  description = "Azure region for the AKS cluster and network (override if student quota blocks a region)."
+  description = "Azure region for the AKS cluster and network. The student subscription policy allows eastasia/japaneast/japanwest/koreacentral/centralindia; eastasia is the default because it also has 2x Standard_D2s_v3 quota."
   type        = string
-  default     = "southeastasia"
+  default     = "eastasia"
 }
 
 variable "resource_group_name" {

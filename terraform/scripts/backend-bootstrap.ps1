@@ -1,5 +1,6 @@
 param(
     [string]$Location = $(if ($env:TFSTATE_LOCATION) { $env:TFSTATE_LOCATION } else { "southeastasia" }),
+    [string]$StorageLocation = $(if ($env:TFSTATE_STORAGE_LOCATION) { $env:TFSTATE_STORAGE_LOCATION } else { "eastasia" }),
     [string]$ResourceGroupName = $(if ($env:TFSTATE_RG_NAME) { $env:TFSTATE_RG_NAME } else { "rg-devsecops-tfstate" }),
     [string]$StorageAccountName = $env:TFSTATE_STORAGE_ACCOUNT,
     [string]$ContainerName = $(if ($env:TFSTATE_CONTAINER) { $env:TFSTATE_CONTAINER } else { "tfstate" }),
@@ -29,12 +30,16 @@ az group create `
 if ($LASTEXITCODE -ne 0) { throw "Failed to create resource group $ResourceGroupName." }
 
 Write-Host "[+] Ensuring storage account '$StorageAccountName' (TLS 1.2, private blob access)..."
-az storage account show --name $StorageAccountName --resource-group $ResourceGroupName *> $null
-if ($LASTEXITCODE -ne 0) {
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$null = az storage account show --name $StorageAccountName --resource-group $ResourceGroupName 2>&1
+$storageAccountExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $previousErrorAction
+if (-not $storageAccountExists) {
     az storage account create `
         --name $StorageAccountName `
         --resource-group $ResourceGroupName `
-        --location $Location `
+        --location $StorageLocation `
         --sku Standard_LRS `
         --kind StorageV2 `
         --min-tls-version TLS1_2 `
