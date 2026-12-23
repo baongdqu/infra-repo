@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: aiops-bot
-          image: ghcr.io/baongdqu/infra-repo/aiops-bot:sha-0000000
+          image: ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

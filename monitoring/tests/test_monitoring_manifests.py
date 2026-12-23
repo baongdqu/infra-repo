@@ -193,6 +193,7 @@ def test_aiops_bot_k8s_service_and_deployment_contracts():
     container = pod_spec["containers"][0]
     assert container["image"].startswith("ghcr.io/baongdqu/infra-repo/aiops-bot:sha-")
     assert not container["image"].endswith(":latest")
+    assert not container["image"].endswith(":sha-0000000")
     assert container["securityContext"]["readOnlyRootFilesystem"] is True
     assert container["securityContext"]["allowPrivilegeEscalation"] is False
     assert container["securityContext"]["capabilities"]["drop"] == ["ALL"]
@@ -257,3 +258,25 @@ def test_sealed_secrets_are_enabled_and_scripts_do_not_pass_values_via_argv():
     sh = (MONITORING_DIR.parent / "k8s/scripts/seal-secrets.sh").read_text(encoding="utf-8")
     assert "backup-key|restore-key|seal|seal-bot" in sh
     assert "chmod 600" in sh
+
+
+def test_generated_sealed_secrets_are_encrypted_only_and_scoped():
+    root = MONITORING_DIR.parent
+    expected = {
+        "k8s/overlays/dev/sealed-secret.yaml": ("dev", "app-secrets", 5),
+        "k8s/overlays/production/sealed-secret.yaml": ("production", "app-secrets", 5),
+        "aiops-bot/k8s/sealed-secret.yaml": ("aiops", "aiops-bot-secrets", 4),
+    }
+    for rel, (namespace, name, key_count) in expected.items():
+        raw = (root / rel).read_bytes()
+        assert raw and not raw.startswith(b"\xef\xbb\xbf")
+        doc = yaml.safe_load(raw)
+        assert doc["apiVersion"] == "bitnami.com/v1alpha1"
+        assert doc["kind"] == "SealedSecret"
+        assert doc["metadata"]["name"] == name
+        assert doc["metadata"]["namespace"] == namespace
+        assert doc["spec"]["template"]["metadata"]["name"] == name
+        assert doc["spec"]["template"]["metadata"]["namespace"] == namespace
+        assert len(doc["spec"]["encryptedData"]) == key_count
+        assert "data" not in doc["spec"] and "stringData" not in doc["spec"]
+        assert all("\n" not in value for value in doc["spec"]["encryptedData"].values())
