@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: aiops-bot
-          image: ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e
+          image: ghcr.io/baongdqu/infra-repo/aiops-bot:sha-17a8117
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -41,8 +41,6 @@ spec:
           env:
             - name: LOKI_URL
               value: "http://loki.monitoring.svc.cluster.local:3100"
-            - name: GEMINI_MODEL
-              value: "gemini-2.5-flash"
             - name: COOLDOWN_SECONDS
               value: "900"
             - name: K8S_ENABLED
@@ -50,6 +48,12 @@ spec:
           envFrom:
             - secretRef:
                 name: aiops-bot-secrets
+            # Optional, cluster-local overrides sealed by kubeseal and never
+            # committed. Used for short-lived compatible-model credentials.
+            # The later source wins over aiops-bot-secrets for shared keys.
+            - secretRef:
+                name: aiops-runtime-overrides
+                optional: true
           readinessProbe:
             httpGet:
               path: /ready

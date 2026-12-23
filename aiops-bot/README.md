@@ -32,6 +32,12 @@ LOKI_URL=http://127.0.0.1:3100
 
 > ⚠️ Khóa Model Proxy chỉ sống ngắn (CLI hiện báo hạn theo token đang cache, tối đa khoảng 2 giờ) và không phải khóa Google AI Studio dài hạn. Manifest Kubernetes vẫn giữ mặc định Google Gemini API và chưa chứa credential Kaggle; đừng đưa access token dài hạn của Kaggle vào image/manifest. Muốn bot trên cluster dùng Kaggle ổn định cần thiết kế cấp khóa riêng, phù hợp điều kiện sử dụng; chế độ CLI chỉ dành cho máy local đã đăng nhập.
 
+### 🔐 Override credential ngắn hạn trên cluster (không commit)
+
+Deployment đọc `aiops-bot-secrets` (bản mã hóa trong Git) rồi đọc tiếp Secret **tùy chọn** `aiops-runtime-overrides`. Secret thứ hai **không có trong Git/kustomization** và có thể được tạo bằng `kubeseal` ngay trong cụm. Khóa trùng tên ở Secret sau thắng Secret trước; vì vậy `GEMINI_MODEL` không còn bị hard-code trong `env`, còn mặc định vẫn là `gemini-2.5-flash` khi Secret tùy chọn vắng mặt.
+
+Chỉ dùng cách này cho credential ngắn hạn, theo đúng điều kiện sử dụng của nhà cung cấp. Secret cần các khóa `GEMINI_API_KEY`, `GEMINI_API_BASE_URL` (ví dụ URL nền Model Proxy có hậu tố `/genai`) và `GEMINI_MODEL` (ví dụ `google/gemini-3.6-flash`). Không đặt `KAGGLE_CLI_REFRESH=true` trên cluster vì image slim không có CLI `kaggle`; đừng đưa access token dài hạn Kaggle vào Secret. Sau khi hết hạn, xóa `aiops-runtime-overrides` để bot trở lại cấu hình mặc định thay vì tiếp tục gọi một credential chết. Không ghi giá trị khóa vào lịch sử shell, log, bằng chứng hay commit; nếu cần sửa nền tảng lâu dài, dùng Google AI Studio API key hoặc một cơ chế cấp khóa riêng được hỗ trợ.
+
 ## 🧪 Kiểm Thử Độc Lập Tại Local
 
 ```bash

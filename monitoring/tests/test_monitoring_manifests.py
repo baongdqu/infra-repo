@@ -221,6 +221,13 @@ def test_aiops_bot_k8s_service_and_deployment_contracts():
     assert container["securityContext"]["allowPrivilegeEscalation"] is False
     assert container["securityContext"]["capabilities"]["drop"] == ["ALL"]
     assert container["envFrom"][0]["secretRef"] == {"name": "aiops-bot-secrets"}
+    assert container["envFrom"][1]["secretRef"] == {
+        "name": "aiops-runtime-overrides",
+        "optional": True,
+    }
+    # Keep model selection in envFrom so a sealed runtime override can change
+    # it; a hard-coded container env would silently win over the Secret.
+    assert "GEMINI_MODEL" not in {item["name"] for item in container["env"]}
     assert any(m["mountPath"] == "/tmp" for m in container["volumeMounts"])
 
 
