@@ -14,7 +14,7 @@ spec:
   sources:
     - repoURL: https://prometheus-community.github.io/helm-charts
       chart: kube-prometheus-stack
-      targetRevision: 65.1.1
+      targetRevision: 96.9.4
       helm:
         valueFiles:
           - $values/monitoring/kube-prometheus-stack-values.yaml
@@ -119,3 +119,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

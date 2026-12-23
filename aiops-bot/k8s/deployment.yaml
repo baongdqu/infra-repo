@@ -7,6 +7,9 @@ metadata:
     app: aiops-bot
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: aiops-bot
@@ -19,13 +22,19 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: aiops-bot
-          image: ghcr.io/baongdqu/infra-repo/aiops-bot:latest
+          image: ghcr.io/baongdqu/infra-repo/aiops-bot:sha-0000000
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8000
@@ -41,7 +50,6 @@ spec:
           envFrom:
             - secretRef:
                 name: aiops-bot-secrets
-                optional: true
           readinessProbe:
             httpGet:
               path: /ready
@@ -63,3 +71,10 @@ spec:
             limits:
               cpu: 200m
               memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

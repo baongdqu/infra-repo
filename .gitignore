@@ -1,0 +1,28 @@
+# Local credentials and generated secret inputs: never commit these.
+.env
+.env.*
+!.env.example
+!.env.secrets.example
+k8s/scripts/.env.secrets
+aiops-bot/.env
+
+# Local Terraform plans/logs (remote state lives in Azure; no state is tracked).
+*.tfplan
+*.tfstate
+*.tfstate.*
+.terraform/
+terraform/.refresh-*.log
+terraform/.state-*.log
+*.auto.tfvars
+*.auto.tfvars.json
+
+# Python and test caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+coverage.xml
+
+# Local secret-key backups must remain outside every Git working tree.
+.sealed-secrets-backup/
+*.pem

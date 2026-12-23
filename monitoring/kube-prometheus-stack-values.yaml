@@ -60,10 +60,22 @@ alertmanager:
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 15m
-      # AIOps Bot is intentionally not deployed in this run; keep alerts in Prometheus UI.
+      # Keep cluster-wide noise (including Watchdog) out of chat. Only the
+      # project's actionable application alerts are routed to the RCA bot.
       receiver: "null"
+      routes:
+        - matchers:
+            - alertname=~"PodCrashLoopBackOff|PodOOMKilled|PodImagePullBackOff|HighCpuUsage|HighMemoryUsage"
+          receiver: aiops-bot-webhook
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 15m
     receivers:
       - name: "null"
+      - name: aiops-bot-webhook
+        webhook_configs:
+          - url: http://aiops-bot.aiops.svc.cluster.local:8000/webhook
+            send_resolved: false
 
 grafana:
   enabled: true

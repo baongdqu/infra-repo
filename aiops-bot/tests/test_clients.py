@@ -223,5 +223,15 @@ async def test_notifier_discord_format_preserves_rca_section_and_sends(monkeypat
     assert len(sent_payloads) == 1
     discord_content = sent_payloads[0][1]["content"]
     assert len(discord_content) <= 1900
-    assert "🤖 [GEMINI 2.5 FLASH RCA]" in discord_content
+    assert "🤖 [GEMINI RCA]" in discord_content
     assert "GEMINI_RCA_TAIL_MARKER" in discord_content
+
+    fallback = notifier.format_message(
+        AlertItem(status="firing", labels={"alertname": "PodOOMKilled"}),
+        K8sPodContext(),
+        "logs",
+        "[Fallback RCA - Gemini API key not configured]\nlocal diagnosis",
+        max_len=1900,
+    )
+    assert "🤖 [LOCAL FALLBACK RCA]" in fallback
+    assert "GEMINI 2.5 FLASH RCA" not in fallback

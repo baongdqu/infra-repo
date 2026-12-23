@@ -47,5 +47,18 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    respectIgnoreDifferences: true
     syncOptions:
       - CreateNamespace=true
+  # cert-manager's cainjector writes the CA bundle into these webhook
+  # configurations after Helm renders them. That field is cluster-owned and
+  # must not trigger an endless Argo CD OutOfSync/drift loop.
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle

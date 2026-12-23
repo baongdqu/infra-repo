@@ -113,7 +113,7 @@ variable "argocd_namespace" {
 variable "argocd_chart_version" {
   description = "ArgoCD Helm chart version from https://argoproj.github.io/argo-helm."
   type        = string
-  default     = "7.7.10"
+  default     = "10.20.13"
 }
 
 variable "tags" {

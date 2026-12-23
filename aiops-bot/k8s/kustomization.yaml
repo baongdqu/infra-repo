@@ -7,5 +7,4 @@ resources:
   - rbac.yaml
   - service.yaml
   - deployment.yaml
-  # Uncomment after running seal-aiops-secret.ps1 to generate sealed-secret.yaml:
-  # - sealed-secret.yaml
+  - sealed-secret.yaml

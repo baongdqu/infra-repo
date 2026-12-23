@@ -1,12 +1,12 @@
-# Reference ArgoCD Application for Part 4 AIOps RCA Bot
-# Copy to infra-repo/argocd/apps/08-aiops-bot.yaml during App-of-Apps integration
+# Reference copy of the live argocd/apps/08-aiops-bot.yaml Application.
+# Keep it in sync with the deployed manifest; static tests enforce parity.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: aiops-bot
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "1"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -25,3 +25,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

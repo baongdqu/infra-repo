@@ -5,8 +5,7 @@ namespace: dev
 
 resources:
   - ../../base
-  # Bỏ comment dòng dưới sau khi chạy seal-secrets.ps1 seal để nạp app-secrets đã mã hóa:
-  # - sealed-secret.yaml
+  - sealed-secret.yaml
 
 labels:
   - pairs:

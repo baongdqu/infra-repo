@@ -43,6 +43,11 @@ class Notifier:
         )
         log_snippet = logs[-log_budget:] if len(logs) > log_budget else logs
         rca_snippet = rca[:rca_budget] if len(rca) > rca_budget else rca
+        rca_label = (
+            "LOCAL FALLBACK RCA"
+            if rca.lstrip().startswith("[Fallback RCA")
+            else "GEMINI RCA"
+        )
 
         report = (
             f"🚨 [ALERT] {alert.alertname} ({alert.severity.upper()})\n"
@@ -55,7 +60,7 @@ class Notifier:
             f"{events_snippet}\n\n"
             f"📋 [LOKI LOGS (Last 10m)]\n"
             f"{log_snippet}\n\n"
-            f"🤖 [GEMINI 2.5 FLASH RCA]\n"
+            f"🤖 [{rca_label}]\n"
             f"{rca_snippet}"
         )
 

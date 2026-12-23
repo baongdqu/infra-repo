@@ -34,11 +34,29 @@ def test_kube_prometheus_stack_values_constraints():
     am_cfg = data["alertmanager"]["config"]
     assert am_cfg["route"]["group_wait"] == "30s"
     assert am_cfg["route"]["repeat_interval"] == "15m"
-    # AIOps is intentionally not deployed in this project run: alerts stay in
-    # Alertmanager/Prometheus and no webhook is sent to an absent Service.
+    # Cluster-wide alerts stay on the null receiver; only the five actionable
+    # application alerts are routed to the AIOps webhook.
     assert am_cfg["route"]["receiver"] == "null"
-    assert [r["name"] for r in am_cfg["receivers"]] == ["null"]
-    assert all("webhook_configs" not in r for r in am_cfg["receivers"])
+    routes = am_cfg["route"]["routes"]
+    assert len(routes) == 1
+    assert routes[0]["receiver"] == "aiops-bot-webhook"
+    assert routes[0]["matchers"] == [
+        'alertname=~"PodCrashLoopBackOff|PodOOMKilled|PodImagePullBackOff|HighCpuUsage|HighMemoryUsage"'
+    ]
+    receivers = {r["name"]: r for r in am_cfg["receivers"]}
+    assert set(receivers) == {"null", "aiops-bot-webhook"}
+    webhook = receivers["aiops-bot-webhook"]["webhook_configs"]
+    assert len(webhook) == 1
+    assert webhook[0]["url"] == "http://aiops-bot.aiops.svc.cluster.local:8000/webhook"
+    assert webhook[0]["send_resolved"] is False
+
+    rule_names = {
+        rule["alert"]
+        for group in load_yaml("alert-rules.yaml")["spec"]["groups"]
+        for rule in group["rules"]
+    }
+    routed_names = set(routes[0]["matchers"][0].split("=", 1)[1].strip('~"').split("|"))
+    assert routed_names == rule_names
 
 
 def test_loki_singlebinary_values_constraints():
@@ -112,6 +130,36 @@ def test_argocd_reference_apps_are_valid():
     assert aiops_app["spec"]["source"]["path"] == "aiops-bot/k8s"
 
 
+def test_live_app_of_apps_matches_reference_and_targets_supported_charts():
+    infra_root = MONITORING_DIR.parent
+    reference = load_all_yaml("argocd-apps/07-monitoring.yaml")
+    live = [doc for doc in yaml.safe_load_all(
+        (infra_root / "argocd/apps/07-monitoring.yaml").read_text(encoding="utf-8")
+    ) if doc]
+    assert live == reference
+    prom_app = next(app for app in live if app["metadata"]["name"] == "kube-prometheus-stack")
+    assert prom_app["spec"]["sources"][0]["targetRevision"] == "96.9.4"
+
+    reference_bot = load_yaml("argocd-apps/08-aiops-bot.yaml")
+    live_bot = load_yaml("../argocd/apps/08-aiops-bot.yaml")
+    assert live_bot == reference_bot
+    assert live_bot["spec"]["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
+    assert live_bot["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"] == "1"
+
+
+def test_argocd_and_cert_manager_versions_and_ca_bundle_drift_handling():
+    terraform_vars = (MONITORING_DIR.parent / "terraform/variables.tf").read_text(encoding="utf-8")
+    assert 'default     = "10.20.13"' in terraform_vars
+
+    cert_manager = load_yaml("../argocd/apps/02-cert-manager.yaml")
+    assert cert_manager["spec"]["syncPolicy"]["respectIgnoreDifferences"] is True
+    ignored = cert_manager["spec"]["ignoreDifferences"]
+    assert {(item["kind"], item["jqPathExpressions"][0]) for item in ignored} == {
+        ("ValidatingWebhookConfiguration", ".webhooks[].clientConfig.caBundle"),
+        ("MutatingWebhookConfiguration", ".webhooks[].clientConfig.caBundle"),
+    }
+
+
 AIOPS_DIR = MONITORING_DIR.parent / "aiops-bot"
 
 
@@ -141,6 +189,15 @@ def test_aiops_bot_k8s_service_and_deployment_contracts():
     assert pod_spec["serviceAccountName"] == "aiops-bot"
     assert pod_spec["securityContext"]["runAsNonRoot"] is True
     assert pod_spec["securityContext"]["runAsUser"] == 1000
+    assert pod_spec["securityContext"]["seccompProfile"]["type"] == "RuntimeDefault"
+    container = pod_spec["containers"][0]
+    assert container["image"].startswith("ghcr.io/baongdqu/infra-repo/aiops-bot:sha-")
+    assert not container["image"].endswith(":latest")
+    assert container["securityContext"]["readOnlyRootFilesystem"] is True
+    assert container["securityContext"]["allowPrivilegeEscalation"] is False
+    assert container["securityContext"]["capabilities"]["drop"] == ["ALL"]
+    assert container["envFrom"][0]["secretRef"] == {"name": "aiops-bot-secrets"}
+    assert any(m["mountPath"] == "/tmp" for m in container["volumeMounts"])
 
 
 def test_aiops_bot_rbac_is_read_only():
@@ -172,12 +229,31 @@ def test_monitoring_kustomization_and_argocd_resources_coverage():
     prom_values = load_yaml("kube-prometheus-stack-values.yaml")
     am_route = prom_values["alertmanager"]["config"]["route"]
     assert am_route["group_by"] == ["alertname", "namespace", "pod"]
-    # No custom child routes/webhooks while AIOps is not part of the deployment;
-    # Helm still generates its built-in inhibition routes in the cluster.
-    assert "routes" not in am_route
+    assert am_route["routes"][0]["receiver"] == "aiops-bot-webhook"
 
     mon_apps = load_all_yaml("argocd-apps/07-monitoring.yaml")
     assert any(
         app.get("spec", {}).get("source", {}).get("path") == "monitoring"
         for app in mon_apps
     )
+
+
+def test_sealed_secrets_are_enabled_and_scripts_do_not_pass_values_via_argv():
+    for rel in (
+        "k8s/overlays/dev/kustomization.yaml",
+        "k8s/overlays/production/kustomization.yaml",
+        "aiops-bot/k8s/kustomization.yaml",
+    ):
+        text = (MONITORING_DIR.parent / rel).read_text(encoding="utf-8")
+        assert "\n  - sealed-secret.yaml" in text
+
+    ps = (MONITORING_DIR.parent / "k8s/scripts/seal-secrets.ps1").read_text(encoding="utf-8")
+    assert "ConvertFrom-Json" not in ps
+    assert "Get-RequiredValue" in ps
+    assert "GEMINI_API_KEY" in ps
+    assert "SetAccessRuleProtection($true, $false)" in ps
+    assert "ValidateSet(\"backup-key\", \"restore-key\", \"seal\", \"seal-bot\")" in ps
+
+    sh = (MONITORING_DIR.parent / "k8s/scripts/seal-secrets.sh").read_text(encoding="utf-8")
+    assert "backup-key|restore-key|seal|seal-bot" in sh
+    assert "chmod 600" in sh
