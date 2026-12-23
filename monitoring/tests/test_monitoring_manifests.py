@@ -275,8 +275,17 @@ def test_generated_sealed_secrets_are_encrypted_only_and_scoped():
         assert doc["kind"] == "SealedSecret"
         assert doc["metadata"]["name"] == name
         assert doc["metadata"]["namespace"] == namespace
+        assert doc["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"] == "-2"
         assert doc["spec"]["template"]["metadata"]["name"] == name
         assert doc["spec"]["template"]["metadata"]["namespace"] == namespace
         assert len(doc["spec"]["encryptedData"]) == key_count
         assert "data" not in doc["spec"] and "stringData" not in doc["spec"]
         assert all("\n" not in value for value in doc["spec"]["encryptedData"].values())
+
+
+def test_sealing_scripts_set_early_sync_wave_for_every_generated_secret():
+    root = MONITORING_DIR.parent
+    ps = (root / "k8s/scripts/seal-secrets.ps1").read_text(encoding="utf-8")
+    sh = (root / "k8s/scripts/seal-secrets.sh").read_text(encoding="utf-8")
+    assert ps.count('argocd.argoproj.io/sync-wave: `"-2`"') == 1
+    assert sh.count('argocd.argoproj.io/sync-wave: \\"-2\\"') == 2

@@ -155,6 +155,11 @@ function Seal-Payload {
     if ($sealed -notmatch '(?m)^kind: SealedSecret\s*$') {
         throw "kubeseal did not return a SealedSecret for ${Namespace}/${Name}; refusing to overwrite $OutFile."
     }
+    # The encrypted secret must exist before MySQL starts. Both are Secret/StatefulSet
+    # consumers used by the application sync waves; without this annotation Argo CD
+    # waits for MySQL (wave -1) to become healthy before creating the Secret (wave 0).
+    if ($sealed -notmatch '(?m)^metadata:\s*$') { throw "kubeseal output has no metadata block." }
+    $sealed = [regex]::Replace($sealed, '(?m)^metadata:\r?\n', "metadata:`n  annotations:`n    argocd.argoproj.io/sync-wave: `"-2`"`n", 1)
     Write-TextNoBom -Path $OutFile -Text $sealed
     Write-Host "[OK] Da ma hoa ${Namespace}/${Name} -> $OutFile"
 }

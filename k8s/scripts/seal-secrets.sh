@@ -88,6 +88,9 @@ seal_apps() {
     url="${user}:${pass}@tcp(mysql:3306)/${db}?parseTime=true"
     out="${REPO_ROOT}/k8s/overlays/${ns}/sealed-secret.yaml"
     echo "[+] Sealing app-secrets for ${ns} -> ${out} ..."
+    local raw
+    raw="$(mktemp "${out}.raw.XXXXXX")"
+    trap 'rm -f "${raw:-}"' RETURN
     kubectl create secret generic app-secrets --namespace "${ns}" \
       --from-literal=MYSQL_ROOT_PASSWORD="${rootpass}" \
       --from-literal=MYSQL_DATABASE="${db}" \
@@ -95,7 +98,10 @@ seal_apps() {
       --from-literal=MYSQL_PASSWORD="${pass}" \
       --from-literal=DATABASE_URL="${url}" \
       --dry-run=client -o yaml | \
-    kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml > "${out}"
+    kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml > "${raw}"
+    # Create the encrypted Secret before MySQL (sync-wave -1) becomes healthy.
+    awk 'BEGIN{done=0} {print} /^metadata:[[:space:]]*$/ && !done {print "  annotations:"; print "    argocd.argoproj.io/sync-wave: \"-2\""; done=1}' "${raw}" > "${out}"
+    [[ "$(grep -c '^kind: SealedSecret' "${out}")" -eq 1 ]] || { echo "[ERROR] kubeseal did not produce a SealedSecret; refusing ${out}." >&2; exit 1; }
   done
   echo "[OK] app-secrets sealed; both overlays already include their sealed file."
 }
@@ -111,13 +117,18 @@ seal_bot() {
   discord="$(read_env_value "${BOT_ENV_FILE}" DISCORD_WEBHOOK_URL)"
   out="${REPO_ROOT}/aiops-bot/k8s/sealed-secret.yaml"
   echo "[+] Sealing aiops-bot-secrets -> ${out} ..."
+  local raw
+  raw="$(mktemp "${out}.raw.XXXXXX")"
+  trap 'rm -f "${raw:-}"' RETURN
   kubectl create secret generic aiops-bot-secrets --namespace aiops \
     --from-literal=GEMINI_API_KEY="${gemini}" \
     --from-literal=TELEGRAM_BOT_TOKEN="${telegram_token}" \
     --from-literal=TELEGRAM_CHAT_ID="${chat_id}" \
     --from-literal=DISCORD_WEBHOOK_URL="${discord}" \
     --dry-run=client -o yaml | \
-  kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml > "${out}"
+  kubeseal --controller-name=sealed-secrets --controller-namespace=sealed-secrets --format yaml > "${raw}"
+  awk 'BEGIN{done=0} {print} /^metadata:[[:space:]]*$/ && !done {print "  annotations:"; print "    argocd.argoproj.io/sync-wave: \"-2\""; done=1}' "${raw}" > "${out}"
+  [[ "$(grep -c '^kind: SealedSecret' "${out}")" -eq 1 ]] || { echo "[ERROR] kubeseal did not produce a SealedSecret; refusing ${out}." >&2; exit 1; }
   echo "[OK] aiops-bot-secrets sealed. Empty provider values are valid fallback configuration."
 }
 
