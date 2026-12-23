@@ -5,6 +5,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.gemini_client import GeminiAnalyzer
+from app.kaggle_proxy import KaggleModelProxyCredentials
 from app.k8s_client import K8sClient
 from app.loki_client import LokiClient
 from app.models import AlertItem, K8sPodContext
@@ -151,6 +152,141 @@ async def test_gemini_analyzer_does_not_leak_api_key_on_http_error_and_uses_log_
     assert secret_key not in rca
     assert captured_headers.get("x-goog-api-key") == secret_key
     assert "TAIL_FATAL_OOM_SIGNATURE" in rca
+
+
+@pytest.mark.asyncio
+async def test_gemini_analyzer_uses_model_proxy_endpoint(monkeypatch):
+    import httpx
+
+    captured = {}
+
+    async def mock_post(self, url, **kwargs):
+        captured["url"] = url
+        captured["headers"] = kwargs.get("headers") or {}
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "RCA từ Kaggle Model Proxy"}]}}
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    analyzer = GeminiAnalyzer(
+        api_key="proxy-test-key",
+        model="google/gemini-3.6-flash",
+        base_url="https://mp.example/models/genai/",
+    )
+    alert = AlertItem(
+        status="firing",
+        labels={"alertname": "PodOOMKilled", "namespace": "production", "pod": "backend-1"},
+    )
+    ctx = K8sPodContext(pod_phase="Running", terminated_reason="OOMKilled", exit_code=137)
+
+    rca = await analyzer.analyze_root_cause(alert, ctx, "FATAL ERROR: out of memory")
+    assert rca == "RCA từ Kaggle Model Proxy"
+    assert captured["url"] == (
+        "https://mp.example/models/genai/v1beta/models/"
+        "google/gemini-3.6-flash:generateContent"
+    )
+    assert captured["headers"]["x-goog-api-key"] == "proxy-test-key"
+
+
+@pytest.mark.asyncio
+async def test_gemini_analyzer_uses_minted_credentials(monkeypatch):
+    import httpx
+
+    captured_headers = {}
+
+    async def fake_credentials():
+        return "minted-proxy-key", "https://mp.example/models/genai/"
+
+    async def mock_post(self, url, **kwargs):
+        captured_headers.update(kwargs.get("headers") or {})
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"content": {"parts": [{"text": "RCA trực tiếp"}]}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    analyzer = GeminiAnalyzer(
+        api_key="",
+        model="google/gemini-3.6-flash",
+        credential_provider=fake_credentials,
+    )
+    rca = await analyzer.analyze_root_cause(
+        AlertItem(status="firing", labels={"alertname": "PodOOMKilled"}),
+        K8sPodContext(pod_phase="Running", terminated_reason="OOMKilled"),
+        "OOM",
+    )
+    assert rca == "RCA trực tiếp"
+    assert captured_headers["x-goog-api-key"] == "minted-proxy-key"
+
+
+@pytest.mark.asyncio
+async def test_gemini_analyzer_credential_failure_is_safe_fallback(monkeypatch):
+    import httpx
+
+    called = False
+
+    async def broken_credentials():
+        raise RuntimeError("RAW_CREDENTIAL_DETAIL_DO_NOT_LEAK")
+
+    async def unexpected_post(self, url, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("HTTP must not be called without credentials")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", unexpected_post)
+    analyzer = GeminiAnalyzer(
+        api_key="",
+        model="google/gemini-3.6-flash",
+        credential_provider=broken_credentials,
+    )
+    rca = await analyzer.analyze_root_cause(
+        AlertItem(status="firing", labels={"alertname": "PodOOMKilled"}),
+        K8sPodContext(pod_phase="Running", terminated_reason="OOMKilled"),
+        "OOM",
+    )
+    assert called is False
+    assert "Gemini credential error (RuntimeError)" in rca
+    assert "RAW_CREDENTIAL_DETAIL_DO_NOT_LEAK" not in rca
+
+
+@pytest.mark.asyncio
+async def test_kaggle_proxy_credentials_mint_and_delete_temp_file():
+    captured = {}
+
+    def fake_runner(args, **kwargs):
+        env_path = Path(args[args.index("--env-file") + 1])
+        captured["args"] = args
+        captured["env_path"] = env_path
+        env_path.write_text(
+            "MODEL_PROXY_URL=https://mp.example/models\n"
+            "MODEL_PROXY_API_KEY=temp-key-with=padding\n"
+            "MODEL_PROXY_EXPIRY_TIME=2026-12-23T17:00:00Z\n",
+            encoding="utf-8",
+        )
+
+    provider = KaggleModelProxyCredentials(runner=fake_runner)
+    key, base_url = await provider.get_credentials()
+    assert key == "temp-key-with=padding"
+    assert base_url == "https://mp.example/models/genai"
+    assert captured["args"][:5] == ["kaggle", "-W", "benchmarks", "auth", "--yes"]
+    assert captured["env_path"].exists() is False
+
+
+def test_kaggle_proxy_credentials_reject_incomplete_output():
+    def fake_runner(args, **kwargs):
+        env_path = Path(args[args.index("--env-file") + 1])
+        env_path.write_text("MODEL_PROXY_URL=https://mp.example/models\n", encoding="utf-8")
+
+    provider = KaggleModelProxyCredentials(runner=fake_runner)
+    with pytest.raises(RuntimeError, match="Incomplete Kaggle Model Proxy credentials"):
+        provider._fetch()
 
 
 def test_k8s_client_fetches_events_when_pod_not_found_and_prioritizes_warnings():

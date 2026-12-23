@@ -14,7 +14,7 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env.example
+      - .env
     environment:
       - LOKI_URL=http://loki:3100
       - K8S_ENABLED=false

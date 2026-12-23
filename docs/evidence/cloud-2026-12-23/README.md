@@ -20,3 +20,5 @@
 - **Argo CD:** tại lần đọc cuối, 11/12 Application Synced/Healthy; `root-app` báo OutOfSync dù operation Succeeded và child duy nhất bị ghi OutOfSync (`cert-manager`) thực tế Synced/Healthy. Không tuyên bố 12/12 Synced.
 - **Terraform:** Helm provider gặp lỗi cache Windows; Argo CD cài bằng Helm CLI rồi import state. Destroy được chạy bằng Terraform; xem kết quả thực ở tệp 08.
 - **Minh chứng lịch sử:** thư mục `cloud-2026-12-21/` được giữ nguyên, không ghi đè.
+
+> 🔄 **Bổ sung sau khi cụm đã destroy:** ngày 2026-12-23, bot được cấu hình dùng model thật `google/gemini-3.6-flash` qua Kaggle Model Proxy và kiểm chứng bằng synthetic webhook trên máy local. Xem [`local-kaggle-gemini-2026-12-23.txt`](../local-kaggle-gemini-2026-12-23.txt). Đây là kiểm chứng local, không thay đổi kết quả lịch sử của lần chạy cloud (khi đó Gemini chưa được cấu hình và bot trả fallback).

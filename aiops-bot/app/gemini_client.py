@@ -1,19 +1,28 @@
+from collections.abc import Awaitable, Callable
+
 import httpx
 from app.models import AlertItem, K8sPodContext
 
+CredentialProvider = Callable[[], Awaitable[tuple[str, str]]]
+DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com"
+
 
 class GeminiAnalyzer:
-    """Calls Google Gemini (gemini-2.5-flash) to perform Root Cause Analysis (RCA)."""
+    """Call Gemini directly or through an explicitly configured compatible proxy."""
 
     def __init__(
         self,
         api_key: str,
         model: str = "gemini-2.5-flash",
         timeout: float = 15.0,
+        base_url: str = DEFAULT_GEMINI_BASE_URL,
+        credential_provider: CredentialProvider | None = None,
     ) -> None:
         self.api_key = api_key.strip()
         self.model = model
         self.timeout = timeout
+        self.base_url = base_url.rstrip("/")
+        self.credential_provider = credential_provider
 
     def _build_prompt(
         self, alert: AlertItem, k8s_ctx: K8sPodContext, logs: str
@@ -71,12 +80,26 @@ class GeminiAnalyzer:
     async def analyze_root_cause(
         self, alert: AlertItem, k8s_ctx: K8sPodContext, logs: str
     ) -> str:
-        if not self.api_key:
+        api_key = self.api_key
+        base_url = self.base_url
+        if self.credential_provider is not None:
+            try:
+                api_key, base_url = await self.credential_provider()
+            except Exception as exc:
+                return self._fallback_rca(
+                    alert,
+                    k8s_ctx,
+                    logs,
+                    reason=f"Gemini credential error ({self._sanitize_error(exc)})",
+                )
+            api_key = (api_key or "").strip()
+            base_url = (base_url or "").rstrip("/")
+
+        if not api_key:
             return self._fallback_rca(alert, k8s_ctx, logs)
 
         url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
+            f"{base_url}/v1beta/models/{self.model}:generateContent"
         )
         payload = {
             "contents": [
@@ -97,7 +120,7 @@ class GeminiAnalyzer:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(
                     url,
-                    headers={"x-goog-api-key": self.api_key},
+                    headers={"x-goog-api-key": api_key},
                     json=payload,
                 )
                 resp.raise_for_status()

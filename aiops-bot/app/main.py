@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.config import Settings
 from app.cooldown import CooldownCache
 from app.gemini_client import GeminiAnalyzer
+from app.kaggle_proxy import KaggleModelProxyCredentials
 from app.k8s_client import K8sClient
 from app.loki_client import LokiClient
 from app.models import AlertmanagerPayload, WebhookResponse
@@ -14,9 +15,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cooldown_cache = CooldownCache(ttl_seconds=cfg.cooldown_seconds)
     loki_client = LokiClient(base_url=cfg.loki_url)
     k8s_client = K8sClient(enabled=cfg.k8s_enabled)
+    credential_provider = None
+    if cfg.kaggle_cli_refresh:
+        credential_provider = KaggleModelProxyCredentials().get_credentials
     gemini_analyzer = GeminiAnalyzer(
         api_key=cfg.gemini_api_key,
         model=cfg.gemini_model,
+        base_url=cfg.gemini_api_base_url,
+        credential_provider=credential_provider,
     )
     notifier = Notifier(
         telegram_token=cfg.telegram_bot_token,
@@ -27,7 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api = FastAPI(
         title="DevSecOps AIOps RCA Bot",
         version="1.0.0",
-        description="Alertmanager Webhook -> Cooldown -> Loki + K8s Events -> Gemini 2.5 Flash RCA -> Telegram/Discord",
+        description="Alertmanager Webhook -> Cooldown -> Loki + K8s Events -> Gemini RCA -> Telegram/Discord",
     )
 
     @api.get("/health")
@@ -40,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ok",
             "model": cfg.gemini_model,
             "loki_url": cfg.loki_url,
+            "credential_mode": "kaggle-cli" if cfg.kaggle_cli_refresh else "static",
         }
 
     @api.post("/webhook", response_model=WebhookResponse)

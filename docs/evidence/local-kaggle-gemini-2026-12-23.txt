@@ -1,0 +1,55 @@
+KAGGLE GEMINI LOCAL LIVE CHECK — 2026-12-23
+
+Captured URL output file time (UTC): 2026-12-23 16:30:25
+Location: local Windows development machine (NOT an AKS cluster)
+AKS status at this time: destroyed on 2026-12-23; see cloud-2026-12-23/08-final-state-and-cleanup.txt.
+
+===== Configuration observed through /ready =====
+GET http://127.0.0.1:18000/ready -> HTTP 200
+{"status":"ok","model":"google/gemini-3.6-flash","loki_url":"http://127.0.0.1:3100","credential_mode":"kaggle-cli"}
+
+Credential path:
+- Local bot invoked kaggle -W benchmarks auth --yes --env-file <private temp file> per alert.
+- Bot read the short-lived Model Proxy URL/key into memory; temp directory was deleted.
+- No Kaggle access token or Model Proxy API key was written into Git, evidence, or logs.
+- GEMINI_API_KEY and Telegram/Discord tokens in the gitignored local .env were empty.
+
+===== Live webhook =====
+POST http://127.0.0.1:18000/webhook -> HTTP 200
+Input: scripts/send_mock_alert.py --scenario oom (SYNTHETIC alert, not an Alertmanager delivery)
+Scenario: PodOOMKilled, namespace=production, pod=backend-6f4b9-m4p1z, critical.
+Observed by client: processed=1, delivered=false, k8s_phase=Unknown.
+Client elapsed time: 13.17 seconds. The RCA below is non-empty and does not contain Fallback RCA.
+Loki was not running and K8S_ENABLED=false locally, so Loki/K8s output is unavailable context,
+not evidence that a real cluster pod or node failed. The model's suggestions were not executed.
+
+===== Response body (verbatim from send_mock_alert.py) =====
+{
+  "processed": 1,
+  "skipped_cooldown": 0,
+  "skipped_resolved": 0,
+  "results": [
+    {
+      "alertname": "PodOOMKilled",
+      "namespace": "production",
+      "pod": "backend-6f4b9-m4p1z",
+      "action": "processed",
+      "delivered": false,
+      "k8s_phase": "Unknown",
+      "rca": "Chào bạn, dưới đây là phân tích nhanh sự cố theo góc nhìn SRE/DevSecOps:\n\n### 1. Nguyên nhân gốc rễ (Root Cause)\n* **Nguyên nhân chính:** Container `backend` tiêu thụ tài liệu RAM vượt quá ngưỡng cho phép (**Memory Limit: 384Mi**), kích hoạt Kernel OOM Killer can thiệp và tiêu diệt process (Exit Code 137).\n* **Vấn đề tiềm ẩn về Monitoring/Observability:** \n  1. Loki không kết nối được -> Không thể truy vết code/request gây tràn bộ nhớ.\n  2. K8s Phase hiển thị `Unknown` và Event `None` -> Node chứa Pod có thể đang gặp sự cố NotReady/Mất kết nối với Kubelet, hoặc thông tin cảnh báo từ hệ thống giám sát (Prometheus) đi trước độ trễ cập nhật trạng thái của K8s API.\n\n---\n\n### 2. Bằng chứng từ K8s Events & Logs\n* **Từ Cảnh báo:** `Container backend exceeded its 384Mi memory limit and terminated with OOMKilled (exit code 137)`.\n* **Từ Loki Logs:** `Loki query failed: All connection attempts failed` (Mất khả năng giám sát log ứng dụng).\n* **Từ K8s Status:** `Phase: Unknown` (Mất dấu trạng thái Pod tại thời điểm kiểm tra).\n\n---\n\n### 3. Các lệnh kubectl & Bước khắc phục cụ thể\n\n**Bước 1: Tăng khẩn cấp tài nguyên Memory Limit (Mitigation)**\nSửa trực tiếp Deployment để app có thể khởi chạy lại và nhận traffic:\n```bash\nkubectl patch deployment backend -n production -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"backend\",\"resources\":{\"limits\":{\"memory\":\"1Gi\"},\"requests\":{\"memory\":\"512Mi\"}}}]}}}}'\n```\n\n**Bước 2: Kiểm tra trạng thái Node và Pod bị ảnh hưởng**\n```bash\n# Kiểm tra chi tiết lý do OOM và trạng thái Pod trước đó\nkubectl describe pod backend-6f4b9-m4p1z -n production\n\n# Kiểm tra sức khỏe của Node chứa Pod (tránh trường hợp Node bị ép RAM)\nkubectl get nodes -o wide\nkubectl top nodes\n```\n\n**Bước 3: Khôi phục kết nối hệ thống Logging (Loki)**\nKiểm tra và restart Pod Loki nếu bị nghẽn:\n```bash\nkubectl get pods -n logging -l app=loki (hoặc namespace chứa Loki)\n# Lấy log container cũ trước khi chết (sau khi Loki hoạt động lại)\nkubectl logs backend-6f4b9-m4p1z -n production --previous\n```\n\n**Bước 4: Giải pháp lâu dài (Prevention)**\n1. **Profiling Code:** Phân tích ứng dụng (Heap dump) để tìm **Memory Leak**.\n2. **Cấu hình VPA / HPA:** Đánh giá lại mức sử dụng RAM trung bình để đặt `requests` và `limits` chuẩn xác hơn.\n3. **Cấu hình Alerting:** Thêm cảnh báo `Memory Usage > 85%` trước khi chạm trần OOMKilled."
+    }
+  ]
+}
+
+
+===== Immediate duplicate request =====
+POST the same synthetic webhook again -> HTTP 200 in 0.38 seconds (client elapsed).
+{"processed":0,"skipped_cooldown":1,"skipped_resolved":0,"results":[{"alertname":"PodOOMKilled","namespace":"production","pod":"backend-6f4b9-m4p1z","action":"cooldown_active"}]}
+The duplicate did not invoke the model.
+
+===== Local verification summary =====
+- Monitoring + AIOps pytest: 37 passed (32 previous + 5 new tests).
+- Live Kaggle Model Proxy probe of google/gemini-3.6-flash returned HTTP 200 and model id echoed.
+- Local bot returned a real model-generated RCA; not fallback.
+- delivered=false: no Telegram/Discord credential, no ChatOps message sent.
+- No cloud resources were deployed for this check and no cloud AIOps proof is claimed.

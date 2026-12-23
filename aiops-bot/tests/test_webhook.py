@@ -10,6 +10,7 @@ from app.main import create_app
 
 def _make_test_client() -> TestClient:
     settings = Settings(
+        _env_file=None,
         loki_url="http://127.0.0.1:59999",
         gemini_api_key="",
         gemini_model="gemini-2.5-flash",
@@ -29,6 +30,7 @@ def test_health_and_ready_endpoints():
     r_ready = client.get("/ready")
     assert r_ready.status_code == 200
     assert r_ready.json()["model"] == "gemini-2.5-flash"
+    assert r_ready.json()["credential_mode"] == "static"
 
 
 def test_webhook_processes_firing_and_deduplicates_cooldown():

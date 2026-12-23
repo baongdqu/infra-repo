@@ -155,13 +155,13 @@ Khi dùng quy trình này, thông tin nhạy cảm (DB password, API Key, JWT se
 - **Grafana Loki (`SingleBinary`):** Gom log từ Promtail với chi phí lưu trữ tối ưu cho 2 node `D2s_v3`.
 - **Grafana Dashboards:** Tích hợp 2 dashboard chính (`app-metrics-dashboard.json` và `loki-logs-dashboard.json`).
 
-### 5.2. AIOps Root Cause Analysis Bot (Gemini 2.5 Flash)
-Mã nguồn bot và unit test nằm trong `aiops-bot/`. Lần chạy thật 2026-12-23 đã deploy bot, nối Alertmanager → bot webhook và kiểm chứng một alert `PodCrashLoopBackOff` thật tạo POST thật. **Chưa cấu hình credential Gemini/Telegram/Discord**: luồng thực tế dùng RCA fallback, `delivered=false`; không có tin nhắn ChatOps thật nào được gửi. Luồng đầy đủ khi có credential:
+### 5.2. AIOps Root Cause Analysis Bot (Google Gemini)
+Mã nguồn bot và unit test nằm trong `aiops-bot/`. Lần chạy cloud thật 2026-12-23 đã deploy bot, nối Alertmanager → bot webhook và kiểm chứng một alert `PodCrashLoopBackOff` thật tạo POST thật. **Lúc chạy cloud chưa cấu hình credential Gemini/Telegram/Discord**: luồng thực tế khi đó dùng RCA fallback, `delivered=false`; không có tin nhắn ChatOps thật nào được gửi. Sau đó bot được cấu hình và kiểm chứng **local** với model thật `google/gemini-3.6-flash` qua Kaggle Model Proxy (xem `aiops-bot/README.md` và [`minh chứng local`](docs/evidence/local-kaggle-gemini-2026-12-23.txt)); cụm Azure đã destroy nên không có bằng chứng cloud dùng LLM thật. Luồng đầy đủ khi có credential:
 
 1. **Alertmanager Webhook:** Bắn sự cố (`PodCrashLoopBackOff`, `PodOOMKilled`, `PodImagePullBackOff`...) tới AIOps Bot.
 2. **Cooldown Engine:** Lọc trùng lặp sự cố trong cửa sổ 15 phút (TTL Cache) để bảo vệ Quota AI.
 3. **Log & Event Collector:** Bot tự động query **Loki API** (log 10 phút gần nhất) và **K8s Events API**.
-4. **AI Reasoning:** Đẩy thông tin tới **Google Gemini (`gemini-2.5-flash`)** phân tích bằng tiếng Việt.
+4. **AI Reasoning:** Đẩy thông tin tới **Google Gemini** phân tích bằng tiếng Việt. Mặc định Google API là `gemini-2.5-flash`; local hiện dùng Kaggle Model Proxy (`google/gemini-3.6-flash`, credential ngắn hạn sinh từ CLI, không lưu khóa lâu dài).
 5. **ChatOps Notifier:** Gửi báo cáo RCA chi tiết tới Telegram / Discord channel. Thiếu token/webhook thì bỏ qua an toàn và trả `delivered=false`.
 
 ```bash

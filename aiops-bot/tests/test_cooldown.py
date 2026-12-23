@@ -54,7 +54,9 @@ def test_alertmanager_payload_extracts_labels_with_defaults():
 
 
 def test_settings_defaults_match_spec():
-    settings = Settings()
+    settings = Settings(_env_file=None)
     assert settings.gemini_model == "gemini-2.5-flash"
+    assert settings.gemini_api_base_url == "https://generativelanguage.googleapis.com"
+    assert settings.kaggle_cli_refresh is False
     assert settings.cooldown_seconds == 900
     assert "loki.monitoring.svc.cluster.local:3100" in settings.loki_url
