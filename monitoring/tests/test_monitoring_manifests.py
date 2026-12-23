@@ -154,9 +154,32 @@ def test_argocd_and_cert_manager_versions_and_ca_bundle_drift_handling():
     cert_manager = load_yaml("../argocd/apps/02-cert-manager.yaml")
     assert cert_manager["spec"]["syncPolicy"]["respectIgnoreDifferences"] is True
     ignored = cert_manager["spec"]["ignoreDifferences"]
-    assert {(item["kind"], item["jqPathExpressions"][0]) for item in ignored} == {
-        ("ValidatingWebhookConfiguration", ".webhooks[].clientConfig.caBundle"),
-        ("MutatingWebhookConfiguration", ".webhooks[].clientConfig.caBundle"),
+    assert {item["kind"] for item in ignored} == {
+        "ValidatingWebhookConfiguration",
+        "MutatingWebhookConfiguration",
+    }
+    for item in ignored:
+        assert item["jqPathExpressions"] == [".webhooks[].clientConfig.caBundle"]
+    pointers = {
+        (item["kind"], pointer)
+        for item in ignored
+        for pointer in item["jsonPointers"]
+    }
+    server_defaults = {
+        "/webhooks/0/clientConfig/service/port",
+        "/webhooks/0/namespaceSelector",
+        "/webhooks/0/objectSelector",
+        "/webhooks/0/rules/0/scope",
+    }
+    assert pointers == {
+        *{
+            ("ValidatingWebhookConfiguration", pointer)
+            for pointer in server_defaults
+        },
+        *{
+            ("MutatingWebhookConfiguration", pointer)
+            for pointer in server_defaults | {"/webhooks/0/reinvocationPolicy"}
+        },
     }
 
 

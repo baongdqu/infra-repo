@@ -50,15 +50,27 @@ spec:
     respectIgnoreDifferences: true
     syncOptions:
       - CreateNamespace=true
-  # cert-manager's cainjector writes the CA bundle into these webhook
-  # configurations after Helm renders them. That field is cluster-owned and
-  # must not trigger an endless Argo CD OutOfSync/drift loop.
+  # These fields are owned by the cluster, not Helm: AKS admission mutates the
+  # webhook selectors/rules/defaults on apply, and cert-manager's cainjector
+  # later writes the CA bundle. Ignore only those server-owned fields so they
+  # do not trigger an endless OutOfSync/drift loop.
   ignoreDifferences:
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
       jqPathExpressions:
         - .webhooks[].clientConfig.caBundle
+      jsonPointers:
+        - /webhooks/0/clientConfig/service/port
+        - /webhooks/0/namespaceSelector
+        - /webhooks/0/objectSelector
+        - /webhooks/0/rules/0/scope
     - group: admissionregistration.k8s.io
       kind: MutatingWebhookConfiguration
       jqPathExpressions:
         - .webhooks[].clientConfig.caBundle
+      jsonPointers:
+        - /webhooks/0/clientConfig/service/port
+        - /webhooks/0/namespaceSelector
+        - /webhooks/0/objectSelector
+        - /webhooks/0/rules/0/scope
+        - /webhooks/0/reinvocationPolicy
