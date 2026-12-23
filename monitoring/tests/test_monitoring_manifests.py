@@ -152,7 +152,9 @@ def test_argocd_and_cert_manager_versions_and_ca_bundle_drift_handling():
     assert 'default     = "10.20.13"' in terraform_vars
 
     cert_manager = load_yaml("../argocd/apps/02-cert-manager.yaml")
-    assert cert_manager["spec"]["syncPolicy"]["respectIgnoreDifferences"] is True
+    # This Application CRD rejects respectIgnoreDifferences on syncPolicy; the
+    # API server prunes it and app-of-apps would stay OutOfSync forever.
+    assert "respectIgnoreDifferences" not in cert_manager["spec"]["syncPolicy"]
     ignored = cert_manager["spec"]["ignoreDifferences"]
     assert {item["kind"] for item in ignored} == {
         "ValidatingWebhookConfiguration",

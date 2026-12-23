@@ -47,7 +47,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    respectIgnoreDifferences: true
     syncOptions:
       - CreateNamespace=true
   # These fields are owned by the cluster, not Helm: AKS admission mutates the

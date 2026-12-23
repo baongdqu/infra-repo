@@ -32,8 +32,10 @@ resource "helm_release" "argocd" {
       }
       repoServer = {
         resources = {
-          requests = { cpu = "50m", memory = "128Mi" }
-          limits   = { cpu = "300m", memory = "384Mi" }
+          # Rendering kube-prometheus-stack with Helm briefly exceeded 384Mi
+          # and the container was OOMKilled on a two-node cluster.
+          requests = { cpu = "100m", memory = "256Mi" }
+          limits   = { cpu = "800m", memory = "1Gi" }
         }
       }
       applicationSet = {
