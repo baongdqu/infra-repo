@@ -31,6 +31,8 @@ Local test evidence during this implementation:
 - AIOps + monitoring suites: 32 passed (before the final webhook ignore-differences fix).
 - monitoring/tests/test_monitoring_manifests.py after that fix: 16 passed; asserts the
   caBundle ignore plus AKS-owned Validating/Mutating webhook fields.
+- Final verification at 23:12 +07 before the evidence commit: `python -m pytest
+  monitoring/tests aiops-bot/tests -q --disable-warnings --maxfail=1` => 32 passed in 9.07s.
 
 Terraform delivery notes:
 - AzureRM provider created AKS and networking resources; Kubernetes v1.36.6, 2x Standard_D2s_v3.

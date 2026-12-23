@@ -5,7 +5,7 @@ cluster aks-devsecops: successful=true
   dnsPrefix=devsecops-aks fqdn=devsecops-aks-gk1ev4os.hcp.eastasia.azmk8s.io
   networkPlugin=azure networkPolicy=azure loadBalancerSku=standard
   pool(s): name=system count=2 vmSize=Standard_D2s_v3 mode=System os=Linux
-public IPs: 
+public IPs:
 
 Azure subscription quota at build time: 4 DSv3-family vCPUs; two Standard_D2s_v3 nodes use all 4.
 Ingress public IP while live: 20.255.129.96 (observed through HTTPS/HTTP in 01-public-https.txt).
