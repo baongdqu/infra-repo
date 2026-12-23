@@ -1,0 +1,42 @@
+PUBLIC HTTPS / REDIRECT / CERTIFICATE EVIDENCE — 2026-12-23
+Captured local: 2026-12-23 23:00:21 +0700
+Captured UTC:   2026-12-23 16:00:21 UTC
+Ingress public IP: 20.255.129.96
+TLS verification: Python ssl.create_default_context() with default trust store; no verification bypass.
+
+===== dev: dev.20.255.129.96.sslip.io =====
+HTTP  -> status=308 reason=Permanent Redirect Location=https://dev.20.255.129.96.sslip.io/healthz server=None body='<html>\r\n<head><title>308 Permanent Redirect</title></head>\r\n<body>\r\n<center><h1>308 Permanent Redire'
+HTTPS GET /healthz -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=text/plain hsts=max-age=31536000; includeSubDomains
+  body=ok
+
+HTTPS GET /api/version -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=application/json; charset=utf-8 hsts=max-age=31536000; includeSubDomains
+  body={"commit":"724aa9d5de4c30d4d103330eb536548766d611f3","version":"sha-724aa9d"}
+
+HTTPS GET /api/products?page=1&size=2 -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=application/json; charset=utf-8 hsts=max-age=31536000; includeSubDomains
+  parsed JSON: keys=['items', 'page', 'size', 'total'] items_returned=2 first_item_keys=['brand', 'category', 'created_at', 'description', 'id', 'image_url', 'name', 'price', 'stock', 'updated_at']
+tls peer cert subject={'commonName': 'dev.20.255.129.96.sslip.io'}
+tls peer cert issuer={'countryName': 'US', 'organizationName': "Let's Encrypt", 'commonName': 'YR1'}
+tls peer SAN=['dev.20.255.129.96.sslip.io']
+tls peer notAfter=Mar 23 14:31:01 2027 GMT
+Certificate app-tls: ready=True/Ready issuer={'group': 'cert-manager.io', 'kind': 'ClusterIssuer', 'name': 'letsencrypt-prod'} secretName=app-tls notAfter=2027-03-23T14:31:01Z renewalTime=2027-02-21T14:31:01Z
+Ingress TLS hosts: dev.20.255.129.96.sslip.io
+
+===== prod: prod.20.255.129.96.sslip.io =====
+HTTP  -> status=308 reason=Permanent Redirect Location=https://prod.20.255.129.96.sslip.io/healthz server=None body='<html>\r\n<head><title>308 Permanent Redirect</title></head>\r\n<body>\r\n<center><h1>308 Permanent Redire'
+HTTPS GET /healthz -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=text/plain hsts=max-age=31536000; includeSubDomains
+  body=ok
+
+HTTPS GET /api/version -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=application/json; charset=utf-8 hsts=max-age=31536000; includeSubDomains
+  body={"commit":"7b0bcb246a437cccdee303f85e9a6e978cc04cdc","version":"sha-7b0bcb2"}
+
+HTTPS GET /api/products?page=1&size=2 -> HTTP 200 tls=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 server=None content-type=application/json; charset=utf-8 hsts=max-age=31536000; includeSubDomains
+  parsed JSON: keys=['items', 'page', 'size', 'total'] items_returned=2 first_item_keys=['brand', 'category', 'created_at', 'description', 'id', 'image_url', 'name', 'price', 'stock', 'updated_at']
+tls peer cert subject={'commonName': 'prod.20.255.129.96.sslip.io'}
+tls peer cert issuer={'countryName': 'US', 'organizationName': "Let's Encrypt", 'commonName': 'YR2'}
+tls peer SAN=['prod.20.255.129.96.sslip.io']
+tls peer notAfter=Mar 23 14:36:28 2027 GMT
+Certificate app-tls: ready=True/Ready issuer={'group': 'cert-manager.io', 'kind': 'ClusterIssuer', 'name': 'letsencrypt-prod'} secretName=app-tls notAfter=2027-03-23T14:36:28Z renewalTime=2027-02-21T14:36:28Z
+Ingress TLS hosts: prod.20.255.129.96.sslip.io
+
+NOTE: production ingress sets HSTS; dev has no HSTS. Both HTTP endpoints permanently redirect to HTTPS.
+NOTE: sslip.io wildcard DNS resolves these hostnames to the ingress public IP; the TLS certificate SAN matches the full hostname.

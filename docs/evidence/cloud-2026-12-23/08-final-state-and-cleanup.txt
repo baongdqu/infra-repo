@@ -1,0 +1,70 @@
+FINAL DESTROY AND CLEANUP VERIFICATION — 2026-12-23
+
+Captured local: 2026-12-23 23:12:49–23:13:44 +0700
+Captured UTC:   2026-12-23 16:12:49–16:13:44
+
+===== Terraform destroy (actual execution) =====
+Working directory: infra-repo/terraform
+Command: terraform.exe destroy -input=false -auto-approve -no-color
+Start UTC: 2026-12-23T16:07:49Z
+Plan: 0 to add, 0 to change, 7 to destroy.
+Result: "Destroy complete! Resources: 7 destroyed." exit code 0.
+
+Destroyed in order by Terraform:
+- helm_release.argocd (Destruction complete after 10s). Helm reported that its resource
+  policy kept the three Argo CD CRDs during release uninstall. This did not leave them
+  behind: the AKS cluster that hosted them was subsequently destroyed and the resource
+  group was deleted.
+- azurerm_kubernetes_cluster.main (Destruction complete after 3m0s)
+- azurerm_subnet_network_security_group_association.aks (5s)
+- azurerm_network_security_group.aks (10s)
+- azurerm_subnet.aks (11s)
+- azurerm_virtual_network.main (10s)
+- azurerm_resource_group.main (16s)
+Terraform released the remote state lock and exited successfully. No Azure CLI fallback
+delete was needed for this run.
+
+===== Azure verification after Terraform exit =====
+az group exists -n rg-devsecops-aks => false
+az group exists -n MC_rg-devsecops-aks_aks-devsecops_eastasia => false
+az group list => only NetworkWatcherRG (Azure platform-managed) and rg-devsecops-tfstate (intentionally retained)
+
+Subscription-wide listing (JSON result array counted):
+  aks list (all clusters):              0
+  vm list -d (all VMs):                 0
+  disk list:                            0
+  network public-ip list:               0
+  network lb list:                      0
+  network vnet list:                    0
+  network nsg list:                     0
+  network nic list:                     0
+No AKS node resource group, VM, disk, public IP, load balancer, VNet, NSG or NIC remains
+from this deployment. The previous live ingress IP 20.255.129.96 belonged to the deleted AKS
+managed node resource group.
+
+===== Terraform state verification =====
+Remote backend rg-devsecops-tfstate / stdevsecopsd612d7e3 / tfstate/aks-platform.tfstate retained.
+terraform state list => 0 lines
+terraform show -json => has_resources=false, resource count=0, output count=0
+The backend storage is intentionally retained for a clean future apply; it holds no
+managed resource instances after destroy.
+
+===== Temporary service principal and app registration =====
+Before deletion: one role assignment, Contributor, scope at the Azure subscription.
+az ad sp delete --id <temporary appId> => exit 0.
+az ad sp show --id <temporary appId> => not found (Graph error, command nonzero).
+Role assignments for that appId after deletion: 0.
+An orphan app registration was still listed after SP deletion; removed explicitly with
+az ad app delete --id <appId> => exit 0. Final az ad app list by its display name => 0.
+Temporary SP credential file confirmed absent. No password/secret is recorded in this evidence.
+
+===== Intentionally retained / safe state =====
+- rg-devsecops-tfstate and its remote state blob (outside destroyed AKS RG): retained.
+- Sealed Secrets master-key backup outside Git: exists, 7087 bytes; contents not read into evidence.
+- Other subscription AKS/VM/compute/network resources: none observed.
+
+===== Final checks =====
+python -m pytest infra-repo/monitoring/tests infra-repo/aiops-bot/tests -q: 32 passed.
+git diff --check: clean.
+No application namespaces, pods, CRDs, certificates, logs or Data disks were duplicated
+outside the destroyed AKS/RG; all Kubernetes resources disappeared with the cluster.

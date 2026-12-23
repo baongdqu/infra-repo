@@ -1,0 +1,38 @@
+AIOPS ALERT → WEBHOOK → COOLDOWN → FALLBACK RCA CHAIN — 2026-12-23
+Captured local: 2026-12-23 23:06:07 +0700
+Captured UTC:   2026-12-23 16:06:07 UTC
+
+===== A. Real alert and Alertmanager delivery (observed live earlier this session) =====
+
+Fault injection: temporary busybox pod aiops-crash-demo in namespace dev, restartPolicy Always, exiting with status 1. Temporary crash pods were deleted after verification.
+Kubernetes signal: kube_pod_container_status_waiting_reason{namespace="dev",pod="aiops-crash-demo",reason="CrashLoopBackOff"} = 1. KSM v2.21.0 exports this series only while a container is waiting.
+Custom rule PodCrashLoopBackOff (group kubernetes-pod-And-resource-alerts) moved inactive → pending → firing. Prometheus activeAt=2026-12-23T15:41:31.557Z; alert startsAt=2026-12-23T15:42:31.557Z. Alert rule was not modified for this test.
+Alertmanager active alert: alertname=PodCrashLoopBackOff namespace=dev pod=aiops-crash-demo severity=critical state=active receiver=aiops-bot-webhook fingerprint=7d13d23406740dba.
+Route: alertname=~"PodCrashLoopBackOff|PodOOMKilled|PodImagePullBackOff|HighCpuUsage|HighMemoryUsage" → receiver aiops-bot-webhook → http://aiops-bot.aiops.svc.cluster.local:8000/webhook; send_resolved=false; group_wait 30s, group_interval 5m, repeat_interval 15m. Default route receiver null.
+Access log on deployed aiops-bot pod (image ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e) proves a real Alertmanager-originated POST:
+  2026-12-23T15:40:32.198842173Z INFO:     10.10.1.48:59490 - "POST /webhook HTTP/1.1" 200 OK
+  10.10.1.48 was the Alertmanager pod IP; GET /ready probes from kubelet are separate and are not webhook calls.
+
+Cooldown proof: a direct duplicate POST for the SAME alert key (PodCrashLoopBackOff/dev/aiops-crash-demo), built from the active alert, returned:
+  {"processed":0,"skipped_cooldown":1,"skipped_resolved":0}  → result action=cooldown_active.
+Because cooldown only matches a previously processed key, this proves the real delivery was already handled. The bot writes HTTP access logs only, not per-result logs.
+Two direct localhost POSTs at 15:44:33Z were verification probes (cooldown duplicate and synthetic fallback probe), not Alertmanager deliveries. No second real alert POST is claimed.
+
+===== B. Current bot access log (POST lines from running pod) =====
+2026-12-23T15:40:32.198842173Z INFO:     10.10.1.48:59490 - "POST /webhook HTTP/1.1" 200 OK
+2026-12-23T15:44:33.268951064Z INFO:     127.0.0.1:34502 - "POST /webhook HTTP/1.1" 200 OK
+2026-12-23T15:44:33.530168641Z INFO:     127.0.0.1:34512 - "POST /webhook HTTP/1.1" 200 OK
+
+===== C. Direct contract probe: fallback RCA when no Gemini/Telegram/Discord credentials are configured =====
+This is a direct POST to the bot with an isolated synthetic pod label; NOT an Alertmanager delivery, NOT a real Gemini/Telegram/Discord message.
+HTTP 200 count: processed=1 skipped_cooldown=0 skipped_resolved=0
+result: {"alertname": "PodCrashLoopBackOff", "namespace": "dev", "pod": "aiops-contract-probe-160607", "action": "processed", "delivered": false, "k8s_phase": "NotFound"}
+RCA excerpt (first lines):
+  [Fallback RCA - Gemini API key not configured]
+  1. Nguyên nhân gốc rễ: Phát hiện cảnh báo PodCrashLoopBackOff trên pod dev/aiops-contract-probe-160607 (trạng thái: PodCrashLoopBackOff, exit_code=None, restarts=0).
+  2. Bằng chứng: K8s Phase=NotFound; Log snippet: No application logs found in Loki (pod may not have started container yet).
+  3. Khắc phục đề xuất:
+     - Kiểm tra chi tiết pod: `kubectl describe pod aiops-contract-probe-160607 -n dev`
+     - Xem log container trước khi crash: `kubectl logs aiops-contract-probe-160607 -n dev --previous`
+
+INTERPRETATION: processed=1 with delivered=false means the bot handled the event and produced local fallback RCA but did NOT deliver ChatOps. With no GEMINI_API_KEY it uses the honest fallback template (no LLM call); missing Telegram/Discord tokens disable notification. Real external ChatOps/LLM delivery remains unconfigured and is not claimed.

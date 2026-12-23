@@ -1,0 +1,46 @@
+PROMETHEUS / ALERTMANAGER / HPA — 2026-12-23
+Captured local: 2026-12-23 23:01:23 +0700
+Captured UTC:   2026-12-23 16:01:23 UTC
+Prometheus /-/ready: Prometheus Server is Ready.
+Prometheus build: {"version": "3.17.0", "revision": "09044a3c117f4690a75518ae0ef591a9c7181939", "branch": "HEAD", "buildUser": "root@3af7b7cf674a", "buildDate": "20261211-08:25:24", "goVersion": "go1.27.4"}
+Targets: active=21 up=21 down=[]
+Backend scrape targets (up{namespace=~"dev|production",service="be"}): dev/be-57c668cb67-5b2gt=1; production/be-75b755589f-2klwv=1; production/be-75b755589f-4hz9f=1
+Alert rules loaded=143 groups=16 unhealthy=[]
+rule PodCrashLoopBackOff: state=inactive health=ok alerts=0 namespace=None severity=critical
+rule PodOOMKilled: state=inactive health=ok alerts=0 namespace=None severity=critical
+rule PodImagePullBackOff: state=inactive health=ok alerts=0 namespace=None severity=critical
+rule HighCpuUsage: state=inactive health=ok alerts=0 namespace=None severity=warning
+rule HighMemoryUsage: state=inactive health=ok alerts=0 namespace=None severity=critical
+
+===== HPA (live metrics/status) =====
+production/be-hpa: target=Deployment/be minReplicas=2 maxReplicas=4 currentReplicas=2 desiredReplicas=2
+  currentMetric resource=cpu averageUtilization=0 averageValue=1m
+  condition AbleToScale=True reason=ReadyForNewScale message=recommended size matches current size
+  condition ScalingActive=True reason=ValidMetricFound message=the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  condition ScalingLimited=True reason=TooFewReplicas message=the desired replica count is less than the minimum replica count
+  desiredMetric {"resource": {"name": "cpu", "target": {"averageUtilization": 70, "type": "Utilization"}}, "type": "Resource"}
+production/fe-hpa: target=Deployment/fe minReplicas=2 maxReplicas=4 currentReplicas=2 desiredReplicas=2
+  currentMetric resource=cpu averageUtilization=1 averageValue=1m
+  condition AbleToScale=True reason=ReadyForNewScale message=recommended size matches current size
+  condition ScalingActive=True reason=ValidMetricFound message=the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  condition ScalingLimited=True reason=TooFewReplicas message=the desired replica count is less than the minimum replica count
+  desiredMetric {"resource": {"name": "cpu", "target": {"averageUtilization": 70, "type": "Utilization"}}, "type": "Resource"}
+
+NOTE: only production has HPAs; dev has no HPA by design. HPA metrics were observed; no sustained load test was performed, so a real scale-up event is NOT claimed.
+
+===== Alertmanager live alerts =====
+KubeletTooManyPods ns=None pod=None state=active startsAt=2026-12-23T15:48:32.064Z endsAt=2026-12-23T16:05:02.064Z receivers=['null']
+CPUThrottlingHigh ns=monitoring pod=kube-prometheus-stack-prometheus-node-exporter-b4sdx state=suppressed startsAt=2026-12-23T15:42:01.453Z endsAt=2026-12-23T16:04:46.453Z receivers=['null']
+KubeClientErrors ns=default pod=None state=active startsAt=2026-12-23T15:42:03.675Z endsAt=2026-12-23T16:04:48.675Z receivers=['null']
+Watchdog ns=None pod=None state=active startsAt=2026-12-23T15:26:34.317Z endsAt=2026-12-23T16:04:19.317Z receivers=['null']
+InfoInhibitor ns=argocd pod=None state=suppressed startsAt=2026-12-23T15:58:04.317Z endsAt=2026-12-23T16:04:34.317Z receivers=['null']
+InfoInhibitor ns=monitoring pod=None state=suppressed startsAt=2026-12-23T15:27:04.317Z endsAt=2026-12-23T16:04:49.317Z receivers=['null']
+CPUThrottlingHigh ns=monitoring pod=kube-prometheus-stack-prometheus-node-exporter-zs5x2 state=suppressed startsAt=2026-12-23T15:42:01.453Z endsAt=2026-12-23T16:04:46.453Z receivers=['null']
+KubeCPUOvercommit ns=None pod=None state=active startsAt=2026-12-23T15:37:01.453Z endsAt=2026-12-23T16:04:46.453Z receivers=['null']
+Alertmanager version={"branch": "HEAD", "buildDate": "20261124-22:24:56", "buildUser": "root@a532a49d9959", "goVersion": "go1.27.4", "revision": "cc2a702d3833dcdb115465827b2820cdef8a0a38", "version": "0.35.1"}
+
+Route/receiver summary (extracted from Alertmanager status; no secrets printed):
+{"receiver": "null", "group_by": ["alertname", "namespace", "pod"], "group_wait": "30s", "group_interval": "5m", "repeat_interval": "15m", "continue": false}
+  {"receiver": "aiops-bot-webhook", "group_wait": "30s", "group_interval": "5m", "repeat_interval": "15m", "continue": false, "matchers": ["alertname=~\"PodCrashLoopBackOff|PodOOMKilled|PodImagePullBackOff|HighCpuUsage|HighMemoryUsage\""]}
+receiver null: webhook URLs=[]
+receiver aiops-bot-webhook: webhook URLs=['<secret>']

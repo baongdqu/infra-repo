@@ -9,17 +9,19 @@
 
 ---
 
-## 0. Trạng Thái Kiểm Chứng Thực Tế (2026-12-21, AKS `eastasia`)
+## 0. Trạng Thái Kiểm Chứng Thực Tế (2026-12-23, AKS `eastasia`)
 
-> Đây là kết quả của lần triển khai thật trên Azure for Students, không phải mô tả mong đợi. Bằng chứng gốc được lưu tại [`docs/evidence/cloud-2026-12-21/`](docs/evidence/cloud-2026-12-21/README.md).
+> Đây là kết quả của lần triển khai thật trên Azure for Students, không phải mô tả mong đợi. Minh chứng gốc của lần chạy mới nhất nằm tại [`docs/evidence/cloud-2026-12-23/`](docs/evidence/cloud-2026-12-23/README.md); lần chạy 2026-12-21 được giữ nguyên trong [`cloud-2026-12-21/`](docs/evidence/cloud-2026-12-21/README.md) để đối chiếu lịch sử.
 
-- **Hạ tầng:** AKS `aks-devsecops` ở `eastasia` (chính sách Azure for Students không cho `southeastasia`), Kubernetes server `v1.36.6`, 2 node `Standard_D2s_v3`, network plugin `azure`, Standard Load Balancer. Cụm được tạo khoảng 14:28 +07 và đã được hủy trước giới hạn 1 giờ.
-- **Ứng dụng thật:** frontend React/Vite + backend Go + MySQL 8.4 + Redis 7.4 được triển khai qua ArgoCD/Kustomize cho cả `dev` và `production`. Ảnh GHCR công khai `ghcr.io/baongdqu/app-repo/{fe,be}:sha-8eb9b18` (dev) và `:sha-7b0bcb2` (production). Migration Job `db-migrate` và pod tương ứng đều `Complete`/`Completed` ở cả hai môi trường (`migrate/migrate:v4.18.3`, log `no change`).
-- **HTTPS thật:** `https://dev.4.144.28.105.sslip.io` và `https://prod.4.144.28.105.sslip.io` dùng chứng thư **Let's Encrypt** cấp qua ACME HTTP-01; client Python xác thực CA mặc định (`CERT_REQUIRED`, không `-k`) nhận TLSv1.3, HSTS, HTTP 200 cho `/healthz`, `/api/version`, `/api/products`. HTTP 80 trả `308 Permanent Redirect` sang HTTPS. Nguyên nhân timeout ban đầu là Azure LB health probe mặc định gọi `/` (ingress trả 404/redirect); đã sửa bằng annotation `service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path: /healthz` trong `argocd/apps/01-ingress-nginx.yaml`.
-- **Autoscaling & giám sát:** production có `be-hpa`, `fe-hpa` (min 2, max 4, target CPU 70%), `ScalingActive=True`, `ValidMetricFound`, 2 replica thực tế; dev không bật HPA theo thiết kế. Prometheus `up{namespace=~"dev|production",service="be"}` trả 3 kết quả `up=1`; ServiceMonitor `be-servicemonitor` hoạt động. Alertmanager dùng receiver `"null"` (không gửi cảnh báo ra ngoài); **AIOps Bot không được deploy** trong lần chạy này.
-- **Sealed Secrets & ArgoCD:** ArgoCD `argocd-application-controller-0` chạy ổn định sau khi nâng limit bộ nhớ lên 1Gi. Chart upstream `https://bitnami-labs.github.io/sealed-secrets` của bản cũ đã 404, nên `03-sealed-secrets.yaml` đã chuyển sang Git source `https://github.com/bitnami-labs/sealed-secrets.git`, tag `v0.41.2`, path `helm/sealed-secrets`; controller `1/1 Running` (image `0.40.0`) và CRD `sealedsecrets.bitnami.com` đã cài, app `Synced/Healthy`. Không có SealedSecret nào được tạo; `app-secrets` hiện là Kubernetes Secret thường.
-- **Hạn chế đã ghi nhận, không che giấu:** (1) `cert-manager` hiển thị `OutOfSync` chỉ ở `ValidatingWebhookConfiguration/cert-manager-webhook` do `caBundle`/webhook do API server/cert-manager inject, các tài nguyên còn lại đã đồng bộ; (2) `kube-prometheus-stack` có bảng ArgoCD `Synced/Healthy` nhưng operation cuối báo `ComparisonError` schema `.status.terminatingReplicas` không có trong ArgoCD v2.13.2/K8s 1.36 (`retried 5 times`), trong khi toàn bộ pod monitoring vẫn `Running` và dữ liệu Prometheus/Alertmanager thực tế đã kiểm chứng; (3) `job/db-migrate` hiển thị là resource không có sync/health trong Argo (dạng hook/Job) dù Job `Complete`; (4) `curl.exe` Schannel trên máy kiểm thử lỗi phía client `SEC_E_NO_CREDENTIALS`, nên HTTPS được xác thực bằng client Python/OpenSSL CA-validating; (5) `terraform destroy` qua job nền bị mất khi phiên nối lại/đổi TEMP, nên đã hủy khẩn bằng `az group delete -n rg-devsecops-aks --yes --no-wait` lúc 15:18:32 +07; AKS đã biến mất lúc 15:22:55, resource group biến mất lúc 15:25:48, xác minh lúc 15:26–15:27 (`az aks/vm/public-ip/lb/vnet/nsg/disk list` đều rỗng). Remote state backend `rg-devsecops-tfstate` được giữ lại và state không được Terraform viết lại sau khi xóa bằng Azure CLI.
-- **Dọn dẹp CI sau khi chụp minh chứng:** cảnh báo visibility GHCR và workflow chẩn đoán tạm đã được xử lý trong `app-repo` (`6b0aecb` xóa `diag-ghcr.yml`; `d545f34` bỏ bước PATCH visibility vì token workflow không đủ quyền, thay bằng quy trình kiểm tra/cấu hình thủ công; `724aa9d` nâng `actions/setup-go` lên `v7.1.0` pin SHA). Run CI cuối `50763310786` thành công cả 7 job, log không còn `##[warning]`/`##[error]`; `docker manifest inspect` cho ảnh mới `sha-724aa9d` của `fe`/`be` đều exit 0. Các commit CI này chỉ sinh ảnh/tag overlay mới, **không triển khai lại lên cluster** vì AKS đã hủy. Chi tiết: [`08-post-deploy-ci-cleanup.txt`](docs/evidence/cloud-2026-12-21/08-post-deploy-ci-cleanup.txt).
+- **Hạ tầng:** Terraform tạo mới AKS `aks-devsecops` tại `eastasia` (Kubernetes `v1.36.6`), 2 node `Standard_D2s_v3`, network plugin `azure`, network policy `azure`, Standard Load Balancer. Cụm được tạo khoảng 22:10 +07 và quota 4 vCPU DSv3 vừa đủ cho 2 node. Public IP của ingress là `20.255.129.96`. Terraform cũng tạo AKS/VNet/NSG; Helm release Argo CD được cài bằng Helm CLI (chart `10.20.13`, namespace `argocd`) vì provider Helm gặp lỗi cache trên Windows, sau đó được import vào state. Plan sau import: `0 add, 2 change in-place, 0 destroy` (Helm `create_namespace`, timeout) — chưa apply reconcile này.
+- **Ứng dụng thật:** frontend React/Vite, backend Go, MySQL 8.4, Redis 7.4 triển khai qua Argo CD/Kustomize cho `dev` và `production`. Dev dùng `ghcr.io/baongdqu/app-repo/{fe,be}:sha-724aa9d`, production dùng `:sha-7b0bcb2`; không có pod ứng dụng nào restart. Migration Job `db-migrate` cả hai môi trường `succeeded=1`, log production ghi `1/u init`, `2/u seed`; dev log `no change`.
+- **HTTPS thật:** `https://dev.20.255.129.96.sslip.io` và `https://prod.20.255.129.96.sslip.io` dùng chứng thư **Let's Encrypt** qua ACME HTTP-01, Certificate `app-tls` của cả hai `Ready=True`. Client Python xác thực CA mặc định (`ssl.create_default_context()`, không bỏ qua xác thực) nhận HTTP 200 cho `/healthz`, `/api/version`, `/api/products`; `/api/version` trả commit `sha-724aa9d` (dev) và `sha-7b0bcb2` (production). Production trả HSTS `max-age=31536000; includeSubDomains`; HTTP 80 của cả hai host trả `308` sang HTTPS. Chi tiết header/JSON/certificate ở [`01-public-https.txt`](docs/evidence/cloud-2026-12-23/01-public-https.txt).
+- **GitOps:** `root-app` quản lý 11 child Application: `ingress-nginx`, `cert-manager`, `sealed-secrets`, `cert-manager-issuers`, `app-dev`, `app-production`, `monitoring-resources`, `kube-prometheus-stack`, `loki`, `promtail`, `aiops-bot`. Tại snapshot cuối 16:07 UTC, **11/12 application Synced/Healthy** (gồm toàn bộ workload, cert-manager, monitoring và bot). **`root-app` vẫn hiển thị `OutOfSync/Healthy`** dù operation `Succeeded`; resource duy nhất bị nó ghi `OutOfSync` là child `Application/cert-manager`, trong khi chính app `cert-manager` đã được xác nhận `Synced/Healthy` sau khi ignore các field server-owned. Refresh normal/hard và restart controller hai lần không xóa được trạng thái tổng hợp này; coi đây là hạn chế quan sát của Argo, không tuyên bố toàn bộ 12/12 đã Synced. Fix drift webhook ở `argocd/apps/02-cert-manager.yaml`: bỏ qua `caBundle` do cainjector ghi và các field AKS admission tự chèn (`namespaceSelector`, `objectSelector`, `service.port`, `scope`, `reinvocationPolicy`); có test hồi quy.
+- **Sealed Secrets:** controller/CRD thật đã chạy; **3 SealedSecret** được commit (`dev/app-secrets` 5 key, `production/app-secrets` 5 key, `aiops/aiops-bot-secrets` 4 key), cả ba condition `Synced=True`, quan sát generation khớp. Secret giải mã có cùng số key (chỉ ghi tên/count, không ghi giá trị). Annotation `argocd.argoproj.io/sync-wave: "-2"` đặt sau khi kubeseal niêm phong để Secret tồn tại trước khi MySQL khởi động, tránh deadlock sync. Master key backup nằm ngoài Git tại `C:\Users\s3cr3t\.sealed-secrets-backup\master-key.yaml` (không đưa lên repo/log); script mã hóa ở `k8s/scripts/seal-secrets.{ps1,sh}`. Evidence: [`06-sealed-secrets-and-migrations.txt`](docs/evidence/cloud-2026-12-23/06-sealed-secrets-and-migrations.txt).
+- **Observability & autoscaling:** Prometheus v3.17.0, Alertmanager 0.35.1; 21/21 target `up`, 143 alert rule tải thành công và **không rule nào unhealthy**. Các rule `PodCrashLoopBackOff`, `PodOOMKilled`, `PodImagePullBackOff`, `HighCpuUsage`, `HighMemoryUsage` đều `inactive/ok` sau dọn pod thử. Production có `be-hpa`, `fe-hpa` (min 2, max 4, target CPU 70%), `ScalingActive=True`, `ValidMetricFound`, current/desired 2 replica, CPU đo được 0% và 1%; dev không bật HPA theo thiết kế. **Chưa chạy stress test đủ lâu để chứng minh scale-up thật**, chỉ xác nhận cấu hình, metrics và khả năng tính replica của HPA. Trong lúc kiểm chứng có một lần Grafana rolling update bị pod mới `Pending` do 2 node đã dùng 95–97% CPU requests; đã xử lý bằng cách thay pod cũ, Grafana trở lại `3/3 Running`, `kube-prometheus-stack` `Synced/Healthy`. Chi tiết: [`03-monitoring-and-hpa.txt`](docs/evidence/cloud-2026-12-23/03-monitoring-and-hpa.txt).
+- **AIOps thật, có giới hạn rõ:** bot deploy thật bằng ảnh `ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e`; Alertmanager định tuyến các alert trọng yếu tới receiver `aiops-bot-webhook` (`http://aiops-bot.aiops.svc.cluster.local:8000/webhook`, `send_resolved=false`), route mặc định vẫn `null`. Đã bật pod lỗi `aiops-crash-demo`: rule `PodCrashLoopBackOff` chuyển `inactive → pending → firing` (activeAt `15:41:31.557Z`), Alertmanager ghi nhận active receiver `aiops-bot-webhook`, access log bot ghi POST thật từ IP Alertmanager `10.10.1.48` lúc `15:40:32Z` trả 200. Gửi lại trực tiếp cùng key trả `skipped_cooldown=1`, chứng minh key đã được xử lý trước đó. Một direct POST tổng hợp với pod name cô lập trả `processed=1`, `delivered=false`, `k8s_phase=NotFound` và RCA fallback `[Fallback RCA - Gemini API key not configured]`. **Không có credential Gemini/Telegram/Discord thật**: bot không gọi LLM ngoài và không gửi ChatOps thật; cooldown/fallback direct probe được tách khỏi POST thật của Alertmanager. Pod thử đã xóa. Chi tiết và log: [`07-aiops-alert-to-rca.txt`](docs/evidence/cloud-2026-12-23/07-aiops-alert-to-rca.txt).
+- **CI/GitOps đã kiểm chứng:** commits mới `d1f774e`, `f41a378`, `2b1a8f5`, `6ce4102`, `5454933` đã push `origin/main`. Run **Infra CI (Terraform & IaC Security) `51374815545`** cho `5454933` success; `51369363707` cho `6ce4102` success; `51367927730` cho `2b1a8f5` success; `51367544821` cho `f41a378` success. `AIOps bot test and publish` run `51364044925` success tại `d1f774e`, tạo ảnh bot đã deploy. Test local `python -m pytest monitoring/tests aiops-bot/tests -q`: 32 passed trước fix và test manifest monitoring hiện hành 16 passed sau fix; xem evidence CI cuối.
+- **Dọn dẹp Azure:** `terraform destroy -input=false -auto-approve` chạy thật lúc `16:07:49Z`, kết thúc **exit 0, 7 resources destroyed** (Helm release Argocd, AKS, subnet association, NSG, subnet, VNet, resource group); không cần fallback `az group delete`. Xác minh lúc `16:12:49–16:13:44Z`: `rg-devsecops-aks` và node RG đều không còn; toàn subscription có **0** AKS/VM/disk/public IP/LB/VNet/NSG/NIC. Remote state `tfstate/aks-platform.tfstate` giữ nguyên trên `rg-devsecops-tfstate` nhưng `terraform state list` rỗng, `terraform show` 0 resource/output. Temporary Service Principal đã xóa (không còn role assignment), app registration mồ côi đã xóa nốt và file credential tạm đã bỏ. Backup master key ngoài Git vẫn còn (7087 bytes). Chi tiết: [`08-final-state-and-cleanup.txt`](docs/evidence/cloud-2026-12-23/08-final-state-and-cleanup.txt).
 
 ---
 
@@ -42,20 +44,21 @@ infra-repo/
 │       ├── bootstrap.*                    # Tự động hóa Terraform Apply + ArgoCD Sync
 │       └── destroy.*                      # Hủy hạ tầng an toàn, giữ nguyên Terraform State S3
 ├── argocd/                                # ArgoCD GitOps (Mô hình App-of-Apps)
-│   ├── root-app.yaml                      # Application gốc điều phối 7 ứng dụng/add-ons đang bật
-│   └── apps/                              # Danh sách 7 ArgoCD Application CR
+│   ├── root-app.yaml                      # Application gốc điều phối 11 child Application
+│   └── apps/                              # 8 tệp manifest chứa 11 ArgoCD Application CR
 │       ├── 01-ingress-nginx.yaml          # NGINX Ingress Controller
 │       ├── 02-cert-manager.yaml           # cert-manager v1.16+
 │       ├── 03-sealed-secrets.yaml         # Bitnami Sealed Secrets Controller
 │       ├── 04-cert-manager-issuers.yaml   # ClusterIssuer Let's Encrypt (Staging / Prod)
 │       ├── 05-app-dev.yaml                # Môi trường Dev (Auto-Sync, Self-Healing)
-│       ├── 06-app-production.yaml         # Môi trường Production (Manual Sync / Tag release)
-│       └── 07-monitoring.yaml             # Prometheus + Grafana + Loki SingleBinary
+│       ├── 06-app-production.yaml         # Môi trường Production (HPA 2–4 replica)
+│       ├── 07-monitoring.yaml             # 4 Application: kube-prometheus-stack, loki, promtail, monitoring-resources
+│       └── 08-aiops-bot.yaml              # AIOps bot (image bất biến + webhook Alertmanager)
 ├── k8s/                                   # Kubernetes Manifests (Kustomize Multi-Env)
 │   ├── base/                              # Backend Go, Frontend React, MySQL, Redis, Ingress, NetworkPolicy
 │   ├── overlays/
-│   │   ├── dev/                           # Overlay môi trường Development
-│   │   └── production/                    # Overlay Production (HPA, patch replicas, resources)
+│   │   ├── dev/                           # Overlay Development (1 replica)
+│   │   └── production/                    # Overlay Production (2–4 replica, HPA CPU 70%)
 │   └── scripts/                           # Script tạo & mã hóa Secret bằng Sealed Secrets
 │       ├── seal-secrets.ps1 / .sh         # Mã hóa secret.template.yaml -> SealedSecret
 │       └── .env.secrets.example
@@ -71,7 +74,7 @@ infra-repo/
 │   └── grafana-dashboards/                # Dashboard JSON (App Metrics & Loki Logs)
 └── aiops-bot/                             # Dịch vụ AIOps Phân Tích Nguyên Nhân Gốc Rễ (RCA)
     ├── app/                               # FastAPI app, Cooldown Cache, Gemini 2.5 Flash, Log Query
-    ├── k8s/                               # Mã manifest tham chiếu (chưa bật trong lần deploy thật)
+    ├── k8s/                               # Deployment/Service/NetworkPolicy/config cho bot (đã deploy thật)
     ├── scripts/send_mock_alert.py         # Kịch bản giả lập webhook Alertmanager thử nghiệm local
     ├── tests/                             # Pytest suite cho AIOps bot logic
     ├── Dockerfile & docker-compose.yml
@@ -87,7 +90,7 @@ infra-repo/
 2. **Thứ tự Bootstrap Khép Kín (ADR 0003):**
    - **Bước 1:** `terraform apply` khởi tạo VNet, Subnet, NSG, cụm AKS (2× `Standard_D2s_v3`) và Helm Release ArgoCD.
    - **Bước 2:** Lấy credentials Kubernetes (`az aks get-credentials`).
-    - **Bước 3:** Nếu dùng SealedSecret, khôi phục Master Key cho Bitnami Sealed Secrets trước khi ArgoCD đồng bộ; lần chạy 2026-12-21 dùng Kubernetes Secret và chỉ cài controller/CRD.
+   - **Bước 3:** Trước khi Argo CD đồng bộ phải có master key của Sealed Secrets (backup ngoài Git); các SealedSecret đã niêm phong được Argo tạo ở sync-wave `-2` để unseal trước MySQL. Lần chạy 2026-12-23 đã dùng SealedSecret thật cho cả dev, production và bot.
    - **Bước 4:** Áp dụng `argocd/root-app.yaml` kích hoạt mô hình App-of-Apps.
 
 ---
@@ -118,7 +121,7 @@ az login
 
 ## 🔄 4. Mô Hình GitOps App-of-Apps & Multi-Environment
 
-Hệ thống tự động kích hoạt 7 ứng dụng thành phần thông qua `argocd/root-app.yaml`:
+Hệ thống kích hoạt 11 ứng dụng thành phần thông qua `argocd/root-app.yaml`:
 
 ```mermaid
 flowchart TD
@@ -129,11 +132,14 @@ flowchart TD
     ROOT --> APP4["4. Cert Issuers"]
     ROOT --> APP5["5. App Dev (Auto-Sync)"]
     ROOT --> APP6["6. App Production (Manual/Tag)"]
-    ROOT --> APP7["7. Observability Stack"]
+    ROOT --> APP7["7. Monitoring resources"]
+    ROOT --> APP8["8. kube-prometheus-stack"]
+    ROOT --> APP9["9. Loki + Promtail"]
+    ROOT --> APP10["10. AIOps Bot"]
 ```
 
 ### 4.1. Quy trình quản lý Bí mật (Sealed Secrets)
-Khi dùng quy trình này, thông tin nhạy cảm (DB password, API Key, JWT secret) được mã hóa bằng `kubeseal` và lưu trữ dưới dạng `SealedSecret` trên Git public. **Lưu ý:** lần triển khai thật 2026-12-21 chưa tạo SealedSecret nào; controller/CRD đã cài nhưng ứng dụng vẫn dùng Kubernetes Secret thường.
+Khi dùng quy trình này, thông tin nhạy cảm (DB password, API Key, JWT secret) được mã hóa bằng `kubeseal` và lưu trữ dưới dạng `SealedSecret` trên Git. Lần chạy thật 2026-12-23 đã commit 3 SealedSecret; plaintext chỉ nằm trong file `.env` đã gitignore, không nằm trong lịch sử Git. Sau khi kubeseal tạo manifest, script thêm annotation `argocd.argoproj.io/sync-wave: "-2"`; thiếu bước này Argo có thể sync app trước khi Secret được giải mã và MySQL bị kẹt `CreateContainerConfigError`. Khi khôi phục cụm mới phải dùng đúng master key đã backup, nếu không controller không giải mã được các file đã commit.
 
 ```powershell
 # Mã hóa file mẫu bí mật thành SealedSecret manifest
@@ -145,18 +151,18 @@ Khi dùng quy trình này, thông tin nhạy cảm (DB password, API Key, JWT se
 ## 📊 5. Observability Stack & AIOps RCA Bot
 
 ### 5.1. Observability Stack
-- **Prometheus (`kube-prometheus-stack`):** Thu thập metrics từ Node, Kubernetes API, và Backend Go (`/metrics`; 3 pod dev/prod đã scrape `up=1` trong lần chạy thật).
+- **Prometheus (`kube-prometheus-stack`):** Thu thập metrics từ Node, Kubernetes API và Backend Go (`/metrics`). Lần chạy 2026-12-23 có 21/21 target `up`, gồm 1 pod backend dev và 2 pod production; 143 alert rule tải thành công, không rule unhealthy.
 - **Grafana Loki (`SingleBinary`):** Gom log từ Promtail với chi phí lưu trữ tối ưu cho 2 node `D2s_v3`.
 - **Grafana Dashboards:** Tích hợp 2 dashboard chính (`app-metrics-dashboard.json` và `loki-logs-dashboard.json`).
 
 ### 5.2. AIOps Root Cause Analysis Bot (Gemini 2.5 Flash)
-Mã nguồn bot và unit test nằm trong `aiops-bot/`, thiết kế để tự động phân tích sự cố và đề xuất hướng khắc phục (RCA). **Bot chưa được deploy và Alertmanager chưa nối webhook trong lần chạy thật 2026-12-21** (receiver đang là `"null"`); phần dưới mô tả kiến trúc dự kiến khi bật:
+Mã nguồn bot và unit test nằm trong `aiops-bot/`. Lần chạy thật 2026-12-23 đã deploy bot, nối Alertmanager → bot webhook và kiểm chứng một alert `PodCrashLoopBackOff` thật tạo POST thật. **Chưa cấu hình credential Gemini/Telegram/Discord**: luồng thực tế dùng RCA fallback, `delivered=false`; không có tin nhắn ChatOps thật nào được gửi. Luồng đầy đủ khi có credential:
 
 1. **Alertmanager Webhook:** Bắn sự cố (`PodCrashLoopBackOff`, `PodOOMKilled`, `PodImagePullBackOff`...) tới AIOps Bot.
 2. **Cooldown Engine:** Lọc trùng lặp sự cố trong cửa sổ 15 phút (TTL Cache) để bảo vệ Quota AI.
 3. **Log & Event Collector:** Bot tự động query **Loki API** (log 10 phút gần nhất) và **K8s Events API**.
 4. **AI Reasoning:** Đẩy thông tin tới **Google Gemini (`gemini-2.5-flash`)** phân tích bằng tiếng Việt.
-5. **ChatOps Notifier:** Gửi báo cáo RCA chi tiết tới Telegram / Discord channel.
+5. **ChatOps Notifier:** Gửi báo cáo RCA chi tiết tới Telegram / Discord channel. Thiếu token/webhook thì bỏ qua an toàn và trả `delivered=false`.
 
 ```bash
 # Chạy bộ unit tests cho AIOps Bot & Monitoring manifests

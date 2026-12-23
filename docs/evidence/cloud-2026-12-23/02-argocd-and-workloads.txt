@@ -1,0 +1,76 @@
+ARGOCD AND WORKLOADS — 2026-12-23
+Captured local: 2026-12-23 23:01:19 +0700
+Captured UTC:   2026-12-23 16:01:19 UTC
+Argo CD API: login succeeded with admin credentials from argocd-initial-admin-secret (value not recorded).
+  version=v3.6.7 gitCommit= helm=None kustomize=None
+
+===== Argo CD Applications =====
+aiops-bot: sync=Synced health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:02Z
+app-dev: sync=Synced health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:46Z
+app-production: sync=Synced health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:02Z
+cert-manager: sync=Synced health=Healthy revision=v1.16.2 operation=Succeeded reconciledAt=2026-12-23T15:59:49Z
+cert-manager-issuers: sync=Synced health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:27Z
+ingress-nginx: sync=Synced health=Healthy revision=4.11.3 operation=Succeeded reconciledAt=2026-12-23T16:00:43Z
+kube-prometheus-stack: sync=Synced health=Progressing revision=- operation=Running reconciledAt=2026-12-23T16:00:07Z
+loki: sync=Synced health=Healthy revision=- operation=Succeeded reconciledAt=2026-12-23T16:00:39Z
+monitoring-resources: sync=Synced health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:20Z
+promtail: sync=Synced health=Healthy revision=- operation=Succeeded reconciledAt=2026-12-23T16:00:08Z
+root-app: sync=OutOfSync health=Healthy revision=545493322648 operation=Succeeded reconciledAt=2026-12-23T16:00:33Z
+sealed-secrets: sync=Synced health=Healthy revision=51799eb6dd97 operation=Succeeded reconciledAt=2026-12-23T15:59:56Z
+
+===== Namespaced workloads =====
+--- namespace dev ---
+pod/be-57c668cb67-5b2gt phase=Running ready=1/1 restarts=0
+pod/db-migrate-xwtsc phase=Succeeded ready=0/1 restarts=0
+pod/fe-7f56cfb9db-nc9pk phase=Running ready=1/1 restarts=0
+pod/mysql-0 phase=Running ready=1/1 restarts=0
+pod/redis-6cd599848-4mshl phase=Running ready=1/1 restarts=0
+deployment/be desired=1 ready=1 images=['ghcr.io/baongdqu/app-repo/be:sha-724aa9d']
+deployment/fe desired=1 ready=1 images=['ghcr.io/baongdqu/app-repo/fe:sha-724aa9d']
+deployment/redis desired=1 ready=1 images=['redis:7.4-alpine']
+job/db-migrate succeeded=1 completionTime=2026-12-23T15:31:50Z
+--- namespace production ---
+pod/be-75b755589f-2klwv phase=Running ready=1/1 restarts=0
+pod/be-75b755589f-4hz9f phase=Running ready=1/1 restarts=0
+pod/db-migrate-qbgg6 phase=Succeeded ready=0/1 restarts=0
+pod/fe-7877f89bc5-j45bq phase=Running ready=1/1 restarts=0
+pod/fe-7877f89bc5-tjn6f phase=Running ready=1/1 restarts=0
+pod/mysql-0 phase=Running ready=1/1 restarts=0
+pod/redis-6cd599848-mckxz phase=Running ready=1/1 restarts=0
+deployment/be desired=2 ready=2 images=['ghcr.io/baongdqu/app-repo/be:sha-7b0bcb2']
+deployment/fe desired=2 ready=2 images=['ghcr.io/baongdqu/app-repo/fe:sha-7b0bcb2']
+deployment/redis desired=1 ready=1 images=['redis:7.4-alpine']
+job/db-migrate succeeded=1 completionTime=2026-12-23T15:34:11Z
+--- namespace aiops ---
+pod/aiops-bot-7ffc66bfbb-hbzw2 phase=Running ready=1/1 restarts=0
+deployment/aiops-bot desired=1 ready=1 images=['ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e']
+
+===== All pods (health summary) =====
+total pods=58 running_or_completed=57 problems=['monitoring/kube-prometheus-stack-grafana-6649cf6bbb-dkwsh phase=Pending']
+
+NOTE: Job pods Completed are expected. No crash/daemon demo pods remain.
+
+===== FOLLOW-UP: cluster recovered after initial snapshot =====
+The section above is retained as captured during the Grafana rollout (new pod Pending
+because both nodes had 95-97% CPU requests). Remediation: deleted the old Grafana pod;
+the new ReplicaSet became 3/3 Running and the old pod disappeared.
+
+Final read from kubectl after reloading the Argo application controller (approx. 16:08 UTC;
+run before Terraform destroy):
+aiops-bot               Synced  Healthy  Succeeded
+app-dev                 Synced  Healthy  Succeeded
+app-production          Synced  Healthy  Succeeded
+cert-manager            Synced  Healthy  Succeeded
+cert-manager-issuers    Synced  Healthy  Succeeded
+ingress-nginx           Synced  Healthy  Succeeded
+kube-prometheus-stack   Synced  Healthy  Succeeded
+loki                    Synced  Healthy  Succeeded
+monitoring-resources    Synced  Healthy  Succeeded
+promtail                Synced  Healthy  Succeeded
+root-app                OutOfSync Healthy Succeeded
+sealed-secrets          Synced  Healthy  Succeeded
+
+Thus 11 of 12 Applications are Synced/Healthy, including kube-prometheus-stack and the
+deployed workloads. root-app reports OutOfSync with exactly one non-Synced child entry:
+Application/cert-manager; that child itself is Synced/Healthy. This is the final observed
+Argo state; it is not claimed that root-app became Synced.

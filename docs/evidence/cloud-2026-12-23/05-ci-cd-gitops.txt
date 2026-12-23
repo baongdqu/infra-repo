@@ -1,0 +1,41 @@
+CI/CD, COMMITS AND GITOPS RELEASE CHAIN — 2026-12-23
+Captured from GitHub CLI (`gh run list -R baongdqu/infra-repo`) and `git log`.
+
+Commits pushed to baongdqu/infra-repo origin/main (newest first):
+5454933 fix(gitops): ignore AKS and cert-manager owned webhook fields
+6ce4102 fix(gitops): unseal app secrets before MySQL starts
+2b1a8f5 chore(gitops): point public hosts to fresh ingress IP
+f41a378 feat(deploy): pin built bot image and commit sealed app secrets
+d1f774e feat(aiops): wire alertmanager to bot and harden sealed secrets
+
+Workflow runs observed (infra-repo):
+51374815545 5454933 Infra CI (Terraform & IaC Security) completed/success
+51369363707 6ce4102 Infra CI (Terraform & IaC Security) completed/success
+51367927730 2b1a8f5 Infra CI (Terraform & IaC Security) completed/success
+51367544821 f41a378 Infra CI (Terraform & IaC Security) completed/success
+51364044925 d1f774e AIOps bot test and publish completed/success
+51364044872 d1f774e Infra CI (Terraform & IaC Security) completed/success
+
+Release trace:
+- d1f774e: AIOps bot test/publish workflow built and published the immutable bot image.
+  The cluster ran ghcr.io/baongdqu/infra-repo/aiops-bot:sha-d1f774e.
+- f41a378: pinned that bot tag and added the encrypted app/bot Secret manifests.
+- 6ce4102 and 5454933: GitOps fixes for secret sync ordering and webhook drift; pushed and
+  synced to AKS via Argo CD. The manifest Apps reported revision 5454933226489385f8029d4362e631a1dd13a9d7.
+- App images running in AKS: dev be/fe sha-724aa9d; production be/fe sha-7b0bcb2
+  (ghcr.io/baongdqu/app-repo). Production was already at 2/2 replicas on these immutable tags.
+- Helm chart releases observed via Argo: cert-manager v1.16.2, ingress-nginx 4.11.3,
+  sealed-secrets commit 51799eb6dd97, kube-prometheus-stack Prometheus v3.17.0.
+
+Local test evidence during this implementation:
+- AIOps + monitoring suites: 32 passed (before the final webhook ignore-differences fix).
+- monitoring/tests/test_monitoring_manifests.py after that fix: 16 passed; asserts the
+  caBundle ignore plus AKS-owned Validating/Mutating webhook fields.
+
+Terraform delivery notes:
+- AzureRM provider created AKS and networking resources; Kubernetes v1.36.6, 2x Standard_D2s_v3.
+- Helm provider failed on Windows cache path, so Argo CD release was installed with Helm CLI
+  (argo-cd chart 10.20.13, app v3.6.7, namespace argocd) and imported into Terraform state.
+- Post-import plan showed 0 add / 2 in-place change / 0 destroy (Helm create_namespace and
+  timeout differences). That reconciliation plan was NOT applied; destroy itself ran through
+  Terraform and removed the Helm release and Azure resources (see 08).

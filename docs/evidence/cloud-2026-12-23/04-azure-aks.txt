@@ -1,0 +1,15 @@
+AZURE AKS LIVE METADATA — 2026-12-23
+Captured local: 2026-12-23 23:05:33 +07:00
+cluster aks-devsecops: successful=true
+  location=eastasia kubernetesVersion=1.36.6 provisioningState=Succeeded
+  dnsPrefix=devsecops-aks fqdn=devsecops-aks-gk1ev4os.hcp.eastasia.azmk8s.io
+  networkPlugin=azure networkPolicy=azure loadBalancerSku=standard
+  pool(s): name=system count=2 vmSize=Standard_D2s_v3 mode=System os=Linux
+public IPs: 
+
+Azure subscription quota at build time: 4 DSv3-family vCPUs; two Standard_D2s_v3 nodes use all 4.
+Ingress public IP while live: 20.255.129.96 (observed through HTTPS/HTTP in 01-public-https.txt).
+The cluster resource group contains no static public IP object: AKS creates the ingress LB
+public IP in the managed node resource group MC_rg-devsecops-aks_aks-devsecops_eastasia,
+so `az network public-ip list -g rg-devsecops-aks` returned empty and is not used as proof
+of removal. Final teardown verification is in 08-final-state-and-cleanup.txt.
