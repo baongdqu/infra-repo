@@ -1,0 +1,150 @@
+NT548 — DESTROY TÀI NGUYÊN TÍNH PHÍ VÀ KIỂM TRA DỌN DẸP
+Ngày ghi: 2026-12-24 (giờ Việt Nam, UTC+07); mốc chính ghi kèm UTC.
+Cụm: aks-devsecops, eastasia; resource group rg-devsecops-aks.
+Phạm vi: tài nguyên do Terraform quản lý trong infra-repo/terraform.
+
+=== 1. KẾT QUẢ TERRAFORM DESTROY ===
+Thời điểm bắt đầu ghi nhận: 2026-12-23T18:10:07Z (2026-12-24 01:10:07 +07).
+Thời điểm hoàn tất:          2026-12-23T18:16:21Z (2026-12-24 01:16:21 +07).
+Thời gian: khoảng 6 phút 14 giây.
+
+Lệnh Terraform thực tế:
+  terraform destroy -auto-approve -input=false -lock-timeout=120s -no-color
+
+Destroy plan:
+  Plan: 0 to add, 0 to change, 7 to destroy.
+  Các tài nguyên trong plan: azurerm_kubernetes_cluster.main,
+  azurerm_subnet_network_security_group_association.aks, azurerm_subnet.aks,
+  azurerm_network_security_group.aks, azurerm_virtual_network.main,
+  azurerm_resource_group.main, helm_release.argocd.
+
+Diễn biến chính được Terraform in ra:
+  helm_release.argocd: Destruction complete after 11s
+  azurerm_kubernetes_cluster.main: Destruction complete after 4m6s
+  azurerm_subnet_network_security_group_association.aks: Destruction complete after 4s
+  azurerm_network_security_group.aks: Destruction complete after 11s
+  azurerm_subnet.aks: Destruction complete after 11s
+  azurerm_virtual_network.main: Destruction complete after 11s
+  azurerm_resource_group.main: Destruction complete after 17s
+  Destroy complete! Resources: 7 destroyed.
+
+Mã thoát:
+  TF_EXIT=0
+  TEMP_SP_DELETE_EXIT=0
+  TEMP_APP_DELETE_EXIT=0
+  DESTROY_WRAPPER_EXIT=0
+
+Ghi chú Helm: khi uninstall Argo CD, Helm in cảnh báo giữ ba CRD
+applications.argoproj.io, applicationsets.argoproj.io, appprojects.argoproj.io
+do resource policy. Sau đó toàn bộ AKS cluster và resource group đã bị xóa
+(azurerm_kubernetes_cluster.main Destruction complete; az group show
+rg-devsecops-aks trả exit 3), nên không còn cluster hay CRD nào chạy từ lần
+triển khai này.
+
+Ghi chú state Helm trong destroy plan: state đọc được helm_release.argocd
+revision 2, chart 10.20.13, repoServer requests 100m/256Mi, limits 800m/1Gi —
+khớp cấu hình live sau khi nâng và khớp code Terraform. Lần này không chạy
+terraform plan/apply riêng trước destroy để kết luận thêm về lịch sử drift.
+
+=== 2. KIỂM TRA TERRAFORM STATE SAU DESTROY ===
+Thời điểm bắt đầu kiểm tra: 2026-12-23T18:16:55Z.
+Lệnh (qua helper dùng credential tạm, credential không được ghi vào repo):
+  terraform state list -no-color
+Output: không có dòng tài nguyên nào (state rỗng).
+Mã thoát helper:
+  TEMP_SP_DELETE_EXIT=0
+  TEMP_APP_DELETE_EXIT=0
+  TF_EXIT=0
+  STATE_LIST_WRAPPER_EXIT=0
+
+=== 3. KIỂM TRA AZURE SAU DESTROY (CHỈ ĐỌC) ===
+Thực hiện ngay sau bước state, trong khoảng 18:17–18:18Z.
+
+3.1. AKS
+  az aks list -o json  ->  []
+  AKS_LIST_EXIT=0; số AKS còn lại = 0.
+
+3.2. Resource group
+  az group list --query "[].name" -o tsv:
+    NetworkWatcherRG
+    rg-devsecops-tfstate
+  RESOURCE_GROUPS_COUNT=2
+  RESOURCE_GROUPS_OUTSIDE_EXPECTED=0
+  az group show -n rg-devsecops-aks -> không tìm thấy, exit 3.
+
+3.3. Toàn bộ resource còn lại trong subscription
+  az resource list -o json -> 2 resource:
+    NetworkWatcherRG       | Microsoft.Network/networkWatchers | NetworkWatcher_eastasia
+    rg-devsecops-tfstate   | Microsoft.Storage/storageAccounts | stdevsecopsd612d7e3
+  ALL_RESOURCES_COUNT=2
+  Số lượng theo loại:
+    Microsoft.Network/networkWatchers=1
+    Microsoft.Storage/storageAccounts=1
+
+  Các loại tài nguyên tính phí / thuộc cụm đã thử và đều còn 0:
+    Microsoft.ContainerService/managedClusters=0
+    Microsoft.Compute/virtualMachines=0
+    Microsoft.Compute/virtualMachineScaleSets=0
+    Microsoft.Compute/disks=0
+    Microsoft.Network/publicIPAddresses=0
+    Microsoft.Network/loadBalancers=0
+    Microsoft.Network/virtualNetworks=0
+    Microsoft.Network/networkSecurityGroups=0
+    Microsoft.Network/networkInterfaces=0
+    Microsoft.Network/natGateways=0
+    Microsoft.Network/routeTables=0
+    Microsoft.ContainerRegistry/registries=0
+  BILLABLE_AKS_NETWORK_COMPUTE_LEFT=0.
+
+  Hai resource được giữ có chủ đích, không phải cụm đang chạy:
+  - stdevsecopsd612d7e3 trong rg-devsecops-tfstate: storage account chứa
+    Terraform state lịch sử của khóa aks-platform.tfstate. Không xóa backend
+    state; đây không phải tài nguyên compute/AKS. Lưu ý storage này vẫn tồn tại
+    và có thể phát sinh chi phí lưu trữ rất nhỏ; không tuyên bố subscription
+    trống tuyệt đối hay chi phí bằng 0.
+  - NetworkWatcher_eastasia trong NetworkWatcherRG: do Azure tạo tự động cho
+    khu vực; không phải tài nguyên do Terraform của đồ án tạo.
+  - Master key Sealed Secrets đã sao lưu ngoài repo vẫn được giữ để có thể khôi
+    phục sau; không nằm trong Azure subscription.
+
+=== 4. XÁC MINH CREDENTIAL / APP TẠM ===
+Credential tạm của Terraform chỉ sống trong tiến trình helper; helper tự gọi
+az ad sp delete và az ad app delete trong finally. Không in hay lưu credential.
+Hai lần chạy helper sau khi có AKS (destroy và state list) đều in:
+  TEMP_SP_DELETE_EXIT=0
+  TEMP_APP_DELETE_EXIT=0
+App tạm dùng tên nt548-tf-temp-<unix-milliseconds>. Truy vấn danh sách app
+Entra (lọc theo nt548 / tf-temp / TerraformTemp) trả về 0 app khớp:
+  AZ_AD_APP_QUERY_EXIT=0
+  TEMP_APP_MATCHES=0
+
+Giới hạn kiểm chứng: không có danh sách SP độc lập hoàn tất. Lệnh
+az ad sp list --all quét toàn bộ tenant quá chậm nên bị dừng; các truy vấn lọc
+hẹp --filter/Graph sau đó trả exit khác 0. Bằng chứng xóa SP là mã thoát 0 của
+az ad sp delete và az ad app delete do helper in ra, cùng 0 app khớp; không
+tuyên bố đã liệt kê độc lập toàn bộ service principal.
+
+=== 5. DỌN FILE TẠM TRÊN MÁY ===
+Đã xóa các đối tượng tạm do quá trình Terraform tạo, sau khi kiểm tra đường dẫn
+tuyệt đối đều nằm dưới %TEMP% và khớp tên cho phép:
+  %TEMP%\nt548-tf-with-temp-sp.ps1
+  %TEMP%\aiops-terraform-cli\
+  nt548-helm-argocd-install.log, nt548-import.out.log, nt548-import.err.log,
+  nt548-tf-apply.log và các log nt548-tf-out-*.log / nt548-tf-err-*.log.
+Kiểm tra lại: các file/thư mục trên đều không còn; terraform_processes=0.
+Thư mục %TEMP%\nt548-lab3-report-rendered có từ trước, không phải helper hay
+credential Terraform, được giữ lại không đụng tới.
+Không có credential/secret/ciphertext/token nào được ghi trong tài liệu này
+hay commit vào repo.
+
+=== 6. KẾT LUẬN ===
+[OK] Destroy đủ 7 tài nguyên trong Terraform plan, không lỗi.
+[OK] Terraform state rỗng.
+[OK] Không còn AKS, VM/VMSS, disk, public IP, load balancer, VNet, NSG, NIC,
+     NAT gateway, route table hay ACR trong subscription.
+[OK] Resource group rg-devsecops-aks không tồn tại.
+[OK] Helper tạm, Terraform CLI tạm, log tạm đã được xóa; không còn tiến trình
+     Terraform.
+[GIỮ CHỦ ĐÍCH] State storage + NetworkWatcher + backup master key ngoài repo.
+[GIỚI HẠN] Không có liệt kê SP độc lập; không tuyên bố subscription trống tuyệt
+            đối hoặc chi phí bằng 0.

@@ -1,0 +1,117 @@
+MINH CHỨNG AIOPS LIVE — ALERT ALERTMANAGER THẬT, PROBE MODEL THẬT, CLEANUP
+Ngày giờ: 2026-12-23 18:xxZ / 2026-12-24 01:xx +07. Đã lọc output; không ghi token/Secret/plaintext credential.
+
+=== A. BÀI KIỂM CHỨNG CÓ KIỂM SOÁT ===
+
+Tạo pod dev/aiops-oom-demo lúc 00:59:16 +07 (17:59:16Z), image busybox:1.36, memory limit 32Mi, chương trình liên tục nhân bản chuỗi để vượt RAM. Đây là pod cố ý lỗi, gắn label purpose=aiops-live-verification.
+
+Timeline đã quan sát:
+- 00:59:28 +07: pod Running, restarts=1, lastState OOMKilled exit code 137; Prometheus rule chưa active.
+- 00:59:40 +07: restarts=2; rule PodOOMKilled pending, activeAt=2026-12-23T17:59:29.305742877Z.
+- 01:00:03 +07: rule PodOOMKilled firing; Alertmanager có alert active, startsAt=2026-12-23T17:59:59.305Z.
+- 01:00:15 +07: restarts=3; rule firing; Alertmanager active.
+- 01:00:39 +07 (18:00:39Z): access log AIOps xuất hiện POST thật từ IP Alertmanager:
+  INFO:     10.10.1.7:38186 - "POST /webhook HTTP/1.1" 200 OK
+  REAL_POST_SEEN=true; REAL_POST_CONFIRMED=True utc_now=2026-12-23 18:00:39Z
+  Trước đó chỉ có synthetic loopback 127.0.0.1, posts total=1; sau sự kiện posts total=2, realPosts=1.
+
+=== B. ALERTMANAGER ACTIVE VÀ ALERTMETADATA (capture 18:01:16Z = 01:01:16 +07) ===
+
+Alertmanager pod:
+  alertmanager-kube-prometheus-stack-alertmanager-0   2/2 Running 0 27m   10.10.1.7   aks-system-35056742-vmss000001
+Endpoints service kube-prometheus-stack-alertmanager:
+  10.10.1.7:9093,10.10.1.7:8080
+  (Đối chiếu nguồn IP: access log AIOps 10.10.1.7 trùng IP pod Alertmanager và endpoint :9093.)
+
+Alert active trả bởi /api/v2/alerts (lọc labels.pod=aiops-oom-demo):
+  status.state=active
+  status.startsAt=2026-12-23T17:59:59.305Z
+  status.updatedAt=2026-12-23T18:01:14.331Z
+  status.endsAt=2026-12-23T18:05:14.305Z (giá trị active lúc capture; chưa phải kết quả resolved)
+  fingerprint=86d2bebf1f6e89d4
+  receivers=[{"name":"aiops-bot-webhook"}]
+  labels.alertname=PodOOMKilled
+  labels.namespace=dev
+  labels.pod=aiops-oom-demo
+  labels.container=oom-demo
+  labels.reason=OOMKilled
+  labels.severity=critical
+  annotations.summary="Pod dev/aiops-oom-demo was OOMKilled"
+  annotations.description="Container oom-demo in pod dev/aiops-oom-demo exceeded its memory limit and was terminated with OOMKilled (exit code 137)."
+
+Pod demo lúc capture: 0/1 OOMKilled, RESTARTS=4 (65s ago), AGE=2m2s, IP=10.10.1.12.
+AIOps pod lúc capture: aiops-bot-5c47f7c7fb-pfhxj 1/1 Running 0 12m 10.10.1.60.
+
+Toàn bộ log không phải health của AIOps lúc capture:
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:39954 - "POST /webhook HTTP/1.1" 200 OK
+INFO:     10.10.1.7:38186 - "POST /webhook HTTP/1.1" 200 OK
+
+=== C. CREDENTIAL TẠM VÀ SEALEDSECRET OVERRIDE (chỉ mô tả, không chứa bí mật) ===
+
+- Mint credential ngắn hạn trong RAM bằng helper Kaggle Model Proxy của repo; không in/không ghi ra đĩa.
+- Tạo plaintext Secret trong RAM (khóa GEMINI_API_KEY, GEMINI_API_BASE_URL, GEMINI_MODEL) rồi pipe trực tiếp qua kubeseal ra stdout và kubectl apply. Không lưu SealedSecret/ciphertext vào Git.
+- Kết quả orchestration: KUBESEAL_RC=0, KUBECTL_APPLY_RC=0, `sealedsecret.bitnami.com/aiops-runtime-overrides created`, MINT_ORCHESTRATION_EXIT=0.
+- Controller giải mã thành Secret aiops/aiops-runtime-overrides, thuộc sở hữu SealedSecret aiops-runtime-overrides; 3 khóa có trong Secret.
+- Sau rollout restart, /ready báo model `google/gemini-3.6-flash`, credential_mode=static, status=ok.
+- Credential chuẩn aiops-bot-secrets không bị ghi đè.
+
+=== D. PROBE MODEL THẬT #1 — synthetic direct probe trên pod lành ===
+
+Loại: gửi trực tiếp loopback tới AIOps /webhook từ trong pod bằng urllib, KHÔNG qua Alertmanager. Alertname riêng `ManualModelProbe`, namespace dev, pod be-57c668cb67-2fd2g, annotations nêu rõ synthetic manual probe.
+
+Kết quả trả về đã quan sát:
+  PROBE_HTTP_STATUS=200
+  PROBE_ELAPSED_SECONDS=4.8
+  processed=1, skipped_cooldown=0, skipped_resolved=0
+  results[0].alertname=ManualModelProbe
+  results[0].namespace=dev
+  results[0].pod=be-57c668cb67-2fd2g
+  results[0].action=processed
+  results[0].delivered=false
+  results[0].k8s_phase=Running
+  results[0].rca bắt đầu: "Dưới đây là phân tích sự cố từ góc độ DevSecOps/SRE: ... Nguyên nhân gốc rễ ... Đây KHÔNG PHẢI là sự cố hạ tầng/ứng dụng (False Alarm / Info Alert) ... Pod ... hoàn toàn khỏe mạnh (Phase: Running, Restart: 0) ..."
+  RCA dài, phân tích K8s events/logs/Loki, nhận diện là synthetic probe; KHÔNG bắt đầu bằng "[Fallback RCA" => model thật đã trả nội dung từ bot live.
+  PROBE_EXIT=0.
+
+=== E. PROBE MODEL THẬT #2 — synthetic direct probe với ngữ cảnh OOM thật ===
+
+Loại: tiếp tục gửi trực tiếp loopback tới AIOps /webhook, KHÔNG qua Alertmanager; alertname riêng `ManualOOMContextProbe`, namespace dev, pod aiops-oom-demo đang crash OOM. Key này khác key synthetic #1 và khác alertname PodOOMKilled; đây vẫn là synthetic probe được ghi nhận minh bạch.
+
+Kết quả trả về:
+  PROBE_HTTP_STATUS=200
+  PROBE_ELAPSED_SECONDS=4.2
+  processed=1, skipped_cooldown=0, skipped_resolved=0
+  results[0].alertname=ManualOOMContextProbe
+  results[0].namespace=dev
+  results[0].pod=aiops-oom-demo
+  results[0].action=processed
+  results[0].delivered=false
+  results[0].k8s_phase=Running (pod đang khởi động lại trong vòng CrashLoop; lastState là OOMKilled)
+  results[0].rca trích đoạn:
+    "Container oom-demo trong Pod aiops-oom-demo bị Linux Kernel OOM Killer tiêu diệt (tín hiệu SIGKILL - Exit Code 137) do ứng dụng liên tục cấp phát bộ nhớ vượt quá giới hạn RAM tối đa ... Memory Limit khoảng 32MiB."
+    "Trạng thái Terminated ghi nhận: OOMKilled (exit_code=137). Pod đã bị khởi động lại 4 lần ... vòng lặp Back-off restarting failed container."
+    "Loki Logs: ... AIOPS-DEMO-OOM allocating beyond 32Mi ..."
+    "Các bước khắc phục: kiểm tra resources ... tăng Memory Limit ... hoặc tối ưu mã nguồn ..."
+  PROBE_EXIT=0; không có dấu hiệu fallback.
+
+=== F. CLEANUP VÀ GIỚI HẠN CẦN TRÌNH BÀY TRUNG THỰC ===
+
+Đã thực thi:
+- Xóa pod dev/aiops-crash-demo (nếu còn) và dev/aiops-oom-demo với --ignore-not-found --force --wait=false.
+- Xóa Secret aiops/aiops-runtime-overrides và SealedSecret aiops/aiops-runtime-overrides.
+- Poll tới khi objects không còn: tại 01:01:57 +07 `demoPods=0 overrideSecret=False sealedOverride=False`, CLEANUP_OBJECTS_OK=True.
+- Rollout restart deployment/aiops-bot; rollout thành công; pod mới aiops-bot-6c5c4c6bcb-7ckm5 1/1 Running 0 restart tại thời điểm kiểm tra.
+- /ready sau cleanup: {"status":"ok","model":"gemini-2.5-flash","loki_url":"http://loki.monitoring.svc.cluster.local:3100","credential_mode":"static"}.
+- Secret names namespace aiops chỉ còn aiops-bot-secrets. Không đọc/in giá trị Secret.
+- Log AIOps sau restart chỉ có dòng startup, không còn POST/webhook nội dung; pod demo và override đều vắng mặt ở snapshot cuối trước destroy.
+
+Giới hạn:
+1. KHÔNG đọc được response body của POST do Alertmanager thật gửi vì ứng dụng chỉ log access line, không log response/RCA. Bằng chứng giao nhận thật: Alertmanager active/receiver/IP + access log POST từ đúng IP Alertmanager trả HTTP 200. Không tuyên bố đã đọc RCA của riêng request Alertmanager thật; không suy diễn processed/delivered cho request đó.
+2. Hai probe ở mục D/E là synthetic direct loopback, khác đường Alertmanager; chúng chứng minh bot live gọi model thật và trả RCA thật khi có credential tạm. Không gộp chúng với "alert Alertmanager thật sinh RCA".
+3. delivered=false là do lab chưa cấu hình token/channel Telegram/Discord; không có tin nhắn ChatOps ngoài bot. Không nói đã gửi thông báo ChatOps thật.
+4. SealedSecret override/credential ngắn hạn chỉ dùng runtime, đã xóa; không có trong commit hay lịch sử Git. README không giả vờ rằng repo có sẵn credential LLM để tự chạy.
+5. Bot không log khóa/token; log chỉ chứa access line và trạng thái cơ bản. Không có lệnh nào in data Secret hay plaintext credential trong minh chứng.

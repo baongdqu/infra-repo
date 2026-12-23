@@ -1,0 +1,109 @@
+MINH CHỨNG NỀN TẢNG, GITOPS VÀ HTTPS — lần chạy 2026-12-23/24 (giờ Việt Nam)
+Đã lọc output; không chứa Secret, token, kubeconfig, private key hay Terraform state.
+
+=== A. SỬA HOST THEO LOAD BALANCER MỚI (commit 859dedc) ===
+
+Lúc 01:04 +07 ngày 2026-12-24:
+- Ingress LB hiện tại: 4.144.1.221 (service ingress-nginx-controller, external IP).
+- Host manifest vẫn là dev.20.255.129.96.sslip.io (IP của lần deploy cũ).
+- DNS quan sát:
+  dev.20.255.129.96.sslip.io -> 20.255.129.96
+  dev.4.144.1.221.sslip.io -> 4.144.1.221
+- `curl` tới host cũ: `CURL_OLD_EXIT=28`, `http_code=000` (timeout).
+- `curl` tới host mới: `HTTP/1.1 200 OK`, `CURL_HTTP_EXIT=0` tại thời điểm kiểm tra HTTP trước khi ép HTTPS.
+- Challenge cũ:
+  state=pending
+  reason=Waiting for HTTP-01 challenge propagation: self check GET http://dev.20.255.129.96.sslip.io/... context deadline exceeded
+- Certificate lúc đó: `app-tls False` (Certificate Ready=False), Order cũ pending.
+
+Sửa hai overlay để dùng IP LB hiện tại:
+  k8s/overlays/dev/kustomization.yaml         -> dev.4.144.1.221.sslip.io
+  k8s/overlays/production/kustomization.yaml  -> prod.4.144.1.221.sslip.io
+Commit: 859dedc `fix(gitops): point sslip.io hosts at current ingress load balancer`
+Push: 514a64f..859dedc main -> main.
+Local test sau thay đổi: `37 passed in 10.82s`.
+
+Theo dõi reconcile (giờ địa phương +07):
+[01:05:21] bắt đầu hard refresh Argo app-dev.
+[01:05:33] host cũ, app OutOfSync/Healthy, certReady=False, order app-tls-1-685650725:pending.
+[01:05:57] host=dev.4.144.1.221.sslip.io, app=Synced/Healthy, order mới app-tls-1-1384181025:pending.
+[01:06:21] host=dev.4.144.1.221.sslip.io, app=Synced/Healthy, certReady=True, certReason=Ready;
+            order app-tls-1-1384181025:valid; challenges=[].
+
+Certificate sau khi cấp:
+  name=app-tls
+  dnsNames=dev.4.144.1.221.sslip.io
+  secretName=app-tls
+  status.revision=1
+  status.notBefore=2026-12-23T17:07:46Z
+  status.notAfter=2027-03-23T17:07:45Z
+  status.renewalTime=2027-02-21T17:07:45Z
+
+GHI CHÚ: host dùng IP LB tạm thời của AKS; lần deploy sau phải cập nhật IP này theo ingress. Production chỉ được đổi manifest, chưa deploy trong lần chạy này.
+
+=== B. KIỂM TRA HTTPS STRICT (Python CA mặc định, KHÔNG bỏ qua xác thực) ===
+
+TLS_VERIFY=default CA, check_hostname=True, CERT_REQUIRED
+HTTP80_STATUS_LINE=HTTP/1.1 308 Permanent Redirect
+HTTP80_LOCATION=https://dev.4.144.1.221.sslip.io/healthz
+TLS_VERSION=TLSv1.3
+TLS_CIPHER=TLS_AES_256_GCM_SHA384
+TLS_SUBJECT=((('commonName', 'dev.4.144.1.221.sslip.io'),),)
+TLS_SAN=(('DNS', 'dev.4.144.1.221.sslip.io'),)
+TLS_ISSUER=((('countryName', 'US'),), (('organizationName', "Let's Encrypt"),), (('commonName', 'YR1'),))
+TLS_NOT_BEFORE=Dec 23 17:07:46 2026 GMT
+TLS_NOT_AFTER=Mar 23 17:07:45 2027 GMT
+GET /healthz -> HTTP 200 bytes=3
+GET /api/version -> HTTP 200 bytes=78
+VERSION_BODY={"commit":"724aa9d5de4c30d4d103330eb536548766d611f3","version":"sha-724aa9d"}
+GET /api/products?page=1&size=2 -> HTTP 200 bytes=543
+PRODUCTS_JSON_TYPE=dict keys=items,total,page,size
+STRICT_HTTPS_VERIFIED=True
+HTTPS_SCRIPT_EXIT=0
+
+=== C. SNAPSHOT CUỐI TRƯỚC KHI DESTROY ===
+
+Thời điểm: 2026-12-23T18:09:55Z = 2026-12-24 01:09:55 +07.
+
+Argo CD Applications:
+aiops-bot Synced Healthy
+app-dev Synced Healthy
+app-production OutOfSync Missing
+cert-manager Synced Healthy
+cert-manager-issuers Synced Healthy
+ingress-nginx Synced Healthy
+kube-prometheus-stack Synced Healthy
+loki Synced Healthy
+monitoring-resources Synced Healthy
+promtail Synced Healthy
+root-app Synced Healthy
+sealed-secrets Synced Healthy
+
+root-app:
+  sync=Synced health=Healthy revision=859dedcc626eb500ff03569f1c4850fb216ca60d
+  app-production: OutOfSync/Missing có chủ đích do manual sync gate; namespace production chưa được tạo.
+  Tổng 12 Application: 11 Synced/Healthy (gồm root-app), 1 OutOfSync/Missing (production).
+
+Pod:
+  total_pods=50 abnormal=0 (không có pod ngoài trạng thái Running/Completed tại snapshot).
+  Dev workloads quan sát cuối: be, fe, mysql-0, redis Running; Migration Job Completed.
+  Lần chạy này KHÔNG deploy production.
+
+Certificate:
+  app-tls True app-tls 31m
+  dnsNames=dev.4.144.1.221.sslip.io, secret=app-tls, revision=1.
+
+Ghi chú transient đã tự hội tụ:
+  Trong lúc Argo sync lại sau khi đổi host, Deployment + Secret Grafana tạm OutOfSync khi rollout; operation kube-prometheus-stack chạy từ 18:07:00Z đến 18:08:53Z và kết thúc Succeeded, message "successfully synced (no more tasks)".
+  Sau đó app Synced/Healthy; pod Grafana 3/3 Running 0 restart; generation=4 observedGeneration=4.
+  Snapshot cuối đã ghi kube-prometheus-stack Synced/Healthy, không bỏ qua trạng thái OutOfSync trước đó.
+
+=== D. KIỂM TRA ĐỐI TƯỢNG TẠM TRƯỚC KHI DESTROY ===
+
+demo_pods=0 (không còn aiops-crash-demo/aiops-oom-demo trong dev)
+override_objects=0 (không còn Secret/SealedSecret aiops-runtime-overrides trong aiops)
+Secret names trong namespace aiops: chỉ aiops-bot-secrets (không đọc data).
+AIOps /ready mặc định sau cleanup:
+  {"status":"ok","model":"gemini-2.5-flash","loki_url":"http://loki.monitoring.svc.cluster.local:3100","credential_mode":"static"}
+
+GHI CHÚ HẠ TẦNG: State Terraform trước destroy có 7 tài nguyên (AKS, network/NSG/subnet, RG, Helm release Argo CD). Khi Terraform lập destroy plan lúc 18:10Z, state của helm_release.argocd hiển thị revision 2, chart version 10.20.13, repoServer requests 100m/256Mi, limits 800m/1Gi — khớp cấu hình live sau khi nâng và khớp code Terraform. Lần này không chạy terraform plan/apply riêng trước destroy để kết luận thêm về lịch sử drift; destroy plan ghi 0 add / 0 change / 7 destroy. State sau destroy rỗng; chi tiết ở file 03.
