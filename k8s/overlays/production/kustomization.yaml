@@ -41,7 +41,7 @@ patches:
         value: letsencrypt-prod
       - op: replace
         path: /spec/rules/0/host
-        value: prod.4.144.1.221.sslip.io
+        value: prod.20.187.234.42.sslip.io
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: prod.4.144.1.221.sslip.io
+        value: prod.20.187.234.42.sslip.io
